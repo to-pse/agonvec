@@ -1,8 +1,9 @@
 # agonvec
 
 Source-based C library for vector arcade games on Agon computers running MOS 3.0 or later.
-The first optional module, [config](docs/config.md), resolves startup settings
-and descriptive metadata from parsed options and an injected reader.
+[config](docs/config.md) resolves startup settings and descriptive metadata
+from parsed options and an injected reader. The optional `mos_env` module
+reads named MOS system variables.
 
 Run `make test` for native tests or `make adl` for the eZ80 build.
 See [BUILD.md](BUILD.md) for requirements and integration, and

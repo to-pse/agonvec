@@ -24,17 +24,28 @@ adl_flags := -target ez80-none-elf -DAGONDEV -nostdinc -isystem $(ADL_PREFIX)/in
              -mllvm -z80-gas-style -mllvm -z80-print-zero-offset -Wa,-march=ez80+full -Oz
 
 # Different selections must never reuse a previously linked smoke program.
-selection := $(if $(strip $(AGONVEC_MODULES)),,/none)
+modules := $(sort $(AGONVEC_MODULES))
+space := $(subst ,, )
+selection := $(if $(modules),/$(subst $(space),-,$(modules)),/none)
+ifeq ($(modules),config)
+selection :=
+endif
 host_dir := build/host/$(CONFIG)$(selection)
 adl_dir := build/adl/$(CONFIG)$(selection)
 sources := $(patsubst $(AGONVEC_ROOT)/%,%,$(AGONVEC_SOURCES))
-host_objs := $(addprefix $(host_dir)/,$(sources:.c=.o) tests/host/smoke.o)
-adl_objs := $(addprefix $(adl_dir)/,$(sources:.c=.o) tests/adl/smoke.o)
+host_sources := $(filter-out $(AGONVEC_mos_env_SOURCES),$(sources))
+host_objs := $(addprefix $(host_dir)/,$(host_sources:.c=.o) tests/host/smoke.o)
+adl_objs := $(addprefix $(adl_dir)/,$(addsuffix .o,$(basename $(sources))))
+adl_programs := smoke
+ifeq ($(modules),config mos_env)
+adl_programs += env04
+endif
+adl_bins := $(addprefix $(adl_dir)/,$(addsuffix .bin,$(adl_programs)))
 
 .PHONY: all host adl test clean
 all: host adl
 host: $(host_dir)/smoke
-adl: $(adl_dir)/smoke.bin
+adl: $(adl_bins)
 test: host
 	$(host_dir)/smoke
 
@@ -50,6 +61,18 @@ $(host_dir)/test-config: $(config_test_objs)
 -include $(config_test_objs:.o=.d)
 endif
 
+ifneq ($(filter mos_env,$(modules)),)
+mos_test_objs := $(host_dir)/tests/host/mos_env.o $(host_dir)/src/mos_env.o
+test: test-mos-env
+.PHONY: test-mos-env
+test-mos-env: $(host_dir)/test-mos-env
+	$<
+
+$(host_dir)/test-mos-env: $(mos_test_objs)
+	$(HOST_CC) $^ -o $@
+-include $(mos_test_objs:.o=.d)
+endif
+
 $(host_dir)/%.o: %.c Makefile mk/agonvec.mk
 	@mkdir -p $(@D)
 	$(HOST_CC) $(common) -O2 -c $< -o $@
@@ -58,18 +81,23 @@ $(adl_dir)/%.o: %.c Makefile mk/agonvec.mk
 	@mkdir -p $(@D)
 	$(adl_cc) $(common) $(adl_flags) -c $< -o $@
 
+$(adl_dir)/%.o: %.asm Makefile mk/agonvec.mk
+	@mkdir -p $(@D)
+	$(ADL_PREFIX)/bin/ez80-none-elf-as -march=ez80+full -I $(ADL_PREFIX)/include $< -o $@
+
 $(host_dir)/smoke: $(host_objs)
 	$(HOST_CC) $^ -o $@
 
-# Only the standalone ADL smoke program needs the SDK startup and runtime.
-$(adl_dir)/smoke.bin: $(adl_objs) $(adl_script) $(ADL_PREFIX)/lib/libagon.a
+# Only standalone ADL test programs link the SDK startup and runtime.
+$(adl_bins): $(adl_dir)/%.bin: $(adl_dir)/tests/adl/%.o $(adl_objs) $(adl_script) $(ADL_PREFIX)/lib/libagon.a
 	$(adl_ld) -defsym=RAM_START=0x040000 -defsym=RAM_SIZE=0x070000 \
 	    -defsym=STACKTOP=0x0B0000 -defsym=_has_exit_handler=0 \
-	    -T $(adl_script) --oformat binary -Map=$(adl_dir)/smoke.map \
-	    -o $@ $(adl_objs) -L$(ADL_PREFIX)/lib -lagon
+	    -T $(adl_script) --oformat binary -Map=$(@:.bin=.map) \
+	    -o $@ $(adl_objs) $< -L$(ADL_PREFIX)/lib -lagon
 	$(ADL_PREFIX)/bin/agondev-setname $@ > /dev/null
 
 clean:
 	rm -rf build/host build/adl
 
 -include $(host_objs:.o=.d) $(adl_objs:.o=.d)
+-include $(addprefix $(adl_dir)/tests/adl/,$(addsuffix .d,$(adl_programs)))

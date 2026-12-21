@@ -35,3 +35,35 @@ strings. The current token sets need nine bytes including NUL. No reader
 means `AV_ENV_UNSUPPORTED`. Unrecognized text becomes `AV_ENV_INVALID`;
 any failed read uses the field default. Bypassed reads are `AV_ENV_SKIPPED`.
 Each resolution reads each needed field once and retains no pointers.
+
+## MOS reader
+
+Select `mos_env` for MOS 3.0+ in ADL mode with MB=0. Include
+`<agonvec/mos_env.h>` and pass `av_mos_env_read, NULL` as the last two
+arguments of `av_config_resolve`. The reader is also usable on its own:
+
+```c
+char text[32];
+av_env_status status = av_mos_env_read(NULL, "Example$Label", text, sizeof text);
+```
+
+Use separate name and destination buffers. Supply a nonempty literal name
+without spaces, control characters, `*` or `#`. Capacity must fit a positive
+MOS `int`. On failure the first byte is cleared if writable; only use text
+on `AV_ENV_OK`. The reader accepts raw strings only. It rejects foreign
+matches, numbers, macros and code variables. MOS itself can invoke a code
+variable's getter before its type is known, even on a raw read.
+
+Test on a disposable MOS 3 SD directory:
+
+```text
+SET AgonVec$Aspect 16:9
+SET AgonVec$Platform emulator
+RUNBIN env04.bin
+RUNBIN env04.bin --aspect 4:3
+RUNBIN env04.bin ref
+```
+
+Expect `Aspect=16:9 ENV/OK`, then `Aspect=4:3 CLI/SKIPPED` and
+`Aspect=4:3 PROFILE/SKIPPED`. The `Platform=emulator ENV/OK` line should
+remain in all three runs. These are test switches only.
