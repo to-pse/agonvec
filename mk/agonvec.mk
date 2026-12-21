@@ -4,7 +4,8 @@ AGONVEC_ROOT := $(dir $(lastword $(MAKEFILE_LIST)))..
 AGONVEC_CPPFLAGS := -I$(AGONVEC_ROOT)/include
 
 # Register each module with an explicit, root-relative source list.
-AGONVEC_AVAILABLE :=
+AGONVEC_AVAILABLE := config
+AGONVEC_config_SOURCES := src/config.c
 
 AGONVEC_UNKNOWN := $(filter-out $(AGONVEC_AVAILABLE),$(AGONVEC_MODULES))
 ifneq ($(strip $(AGONVEC_UNKNOWN)),)

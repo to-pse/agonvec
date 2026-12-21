@@ -11,6 +11,7 @@ else
 $(error CONFIG must be release or development)
 endif
 
+AGONVEC_MODULES ?= config
 include mk/agonvec.mk
 
 HOST_CC ?= cc
@@ -22,8 +23,10 @@ common := -std=c11 -Wall -Wextra -Werror -MMD -MP $(profile) $(AGONVEC_CPPFLAGS)
 adl_flags := -target ez80-none-elf -DAGONDEV -nostdinc -isystem $(ADL_PREFIX)/include \
              -mllvm -z80-gas-style -mllvm -z80-print-zero-offset -Wa,-march=ez80+full -Oz
 
-host_dir := build/host/$(CONFIG)
-adl_dir := build/adl/$(CONFIG)
+# Different selections must never reuse a previously linked smoke program.
+selection := $(if $(strip $(AGONVEC_MODULES)),,/none)
+host_dir := build/host/$(CONFIG)$(selection)
+adl_dir := build/adl/$(CONFIG)$(selection)
 sources := $(patsubst $(AGONVEC_ROOT)/%,%,$(AGONVEC_SOURCES))
 host_objs := $(addprefix $(host_dir)/,$(sources:.c=.o) tests/host/smoke.o)
 adl_objs := $(addprefix $(adl_dir)/,$(sources:.c=.o) tests/adl/smoke.o)
@@ -34,6 +37,18 @@ host: $(host_dir)/smoke
 adl: $(adl_dir)/smoke.bin
 test: host
 	$(host_dir)/smoke
+
+ifneq ($(filter config,$(AGONVEC_MODULES)),)
+config_test_objs := $(host_dir)/tests/host/config.o $(host_dir)/src/config.o
+test: test-config
+.PHONY: test-config
+test-config: $(host_dir)/test-config
+	$<
+
+$(host_dir)/test-config: $(config_test_objs)
+	$(HOST_CC) $^ -o $@
+-include $(config_test_objs:.o=.d)
+endif
 
 $(host_dir)/%.o: %.c Makefile mk/agonvec.mk
 	@mkdir -p $(@D)

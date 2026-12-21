@@ -1,10 +1,10 @@
 # agonvec
 
 Source-based C library for vector arcade games on Agon computers running MOS 3.0 or later.
-The project is at the build-infrastructure stage. The [version header](include/agonvec/version.h)
-is the only public header so far.
+The first optional module, [config](docs/config.md), resolves startup settings
+and descriptive metadata from parsed options and an injected reader.
 
-Run `make test` for the native smoke test or `make adl` for the eZ80 build.
+Run `make test` for native tests or `make adl` for the eZ80 build.
 See [BUILD.md](BUILD.md) for requirements and integration, and
 [architecture](docs/architecture.md) for the design.
 
