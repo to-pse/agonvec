@@ -1,0 +1,12 @@
+/build/
+*.o
+*.d
+*.map
+*.bin
+
+# Local project notes and experiments
+/*HANDOFF*.md
+/*AUFTRAG*.md
+/*ANALYSE*.md
+/*ERGEBNIS*.md
+/probe-*/
