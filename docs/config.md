@@ -1,6 +1,6 @@
 # Startup configuration
 
-Select `config` and include `<agonvec/config.h>`. Pass parsed values, not
+Select `config` and include `<agonvec/config.h>`. Pass [parsed values](cli.md), not
 command lines. Zero-initialize `av_config_cli`: zero in each input slot
 means **omitted**. Reject malformed CLI tokens at parsing time; never map
 them to zero. The resolver rejects out-of-range values and conflicting
@@ -66,4 +66,5 @@ RUNBIN env04.bin ref
 
 Expect `Aspect=16:9 ENV/OK`, then `Aspect=4:3 CLI/SKIPPED` and
 `Aspect=4:3 PROFILE/SKIPPED`. The `Platform=emulator ENV/OK` line should
-remain in all three runs. These are test switches only.
+remain in all three runs. These are `env04` test switches only. The shared
+CLI uses `--aspect=4:3` with an equals sign.

@@ -1,6 +1,7 @@
 # agonvec
 
 Source-based C library for vector arcade games on Agon computers running MOS 3.0 or later.
+[cli and decimal](docs/cli.md) parse selected startup options and bounded numeric fields.
 [config](docs/config.md) resolves startup settings and descriptive metadata
 from parsed options and an injected reader. The optional `mos_env` module
 reads named MOS system variables.

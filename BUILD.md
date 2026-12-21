@@ -10,6 +10,9 @@ make test                        # run smoke and selected module tests
 make adl                         # build the MOS program and link map
 make -j2                         # both builds, release by default
 make CONFIG=development test adl
+make AGONVEC_MODULES=decimal test adl           # bounded decimal fields only
+make AGONVEC_MODULES="cli config" test adl      # native resolver integration
+make AGONVEC_MODULES="cli config mos_env" test adl  # also build cli05.bin
 make AGONVEC_MODULES="config mos_env" test adl  # include MOS reader and env04
 make AGONVEC_MODULES= test adl   # smoke only, no library modules
 sh tools/check-build.sh          # two clean builds of both profiles; compare binaries
@@ -17,8 +20,8 @@ make clean                       # remove both targets and profiles
 ```
 
 The repository build selects `config` by default. Outputs are under
-`build/{host,adl}/{release,development}/`. Other selections use subdirectories
-`none/`, `mos_env/` or `config-mos_env/` to prevent stale links. Release defines
+`build/{host,adl}/{release,development}/`. Other selections use `none/` or
+the sorted, hyphen-separated resolved module names to prevent stale links. Release defines
 `NDEBUG`; development defines `AGONVEC_DEVELOPMENT=1`. Both use `-O2` on
 the host and `-Oz` on ADL. The check script uses `grep` and `sha256sum` on
 Linux and leaves the second build in place.
@@ -36,6 +39,8 @@ HostFS support. The script creates a temporary SD directory for the test.
 ```sh
 python3 tests/adl/check_env.py build/adl/release/config-mos_env/env04.bin \
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
+python3 -B tests/adl/check_cli.py build/adl/release/cli-config-decimal-mos_env/cli05.bin \
+    /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 ```
 
 ## Consumer makefile
@@ -47,7 +52,10 @@ CPPFLAGS += $(AGONVEC_CPPFLAGS)
 SOURCES  += $(AGONVEC_SOURCES)
 ```
 
-Set the space-separated module list before inclusion. `config` selects
+Set the space-separated module list before inclusion. `cli` adds `decimal`
+once for seed parsing. `AGONVEC_SELECTED` shows the resolved list. Select
+`config` explicitly to call the resolver; CLI alone uses only its types.
+`decimal` alone has no module dependencies. `config` selects
 `src/config.c`. For an ADL consumer, `mos_env` independently selects
 `src/mos_env.c` and `src/mos_lookup.asm` (assemble with `-march=ez80+full`
 and the SDK include directory). The fragment defaults to headers only.

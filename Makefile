@@ -24,7 +24,7 @@ adl_flags := -target ez80-none-elf -DAGONDEV -nostdinc -isystem $(ADL_PREFIX)/in
              -mllvm -z80-gas-style -mllvm -z80-print-zero-offset -Wa,-march=ez80+full -Oz
 
 # Different selections must never reuse a previously linked smoke program.
-modules := $(sort $(AGONVEC_MODULES))
+modules := $(AGONVEC_SELECTED)
 space := $(subst ,, )
 selection := $(if $(modules),/$(subst $(space),-,$(modules)),/none)
 ifeq ($(modules),config)
@@ -40,6 +40,9 @@ adl_programs := smoke
 ifeq ($(modules),config mos_env)
 adl_programs += env04
 endif
+ifeq ($(modules),cli config decimal mos_env)
+adl_programs += cli05
+endif
 adl_bins := $(addprefix $(adl_dir)/,$(addsuffix .bin,$(adl_programs)))
 
 .PHONY: all host adl test clean
@@ -48,6 +51,34 @@ host: $(host_dir)/smoke
 adl: $(adl_bins)
 test: host
 	$(host_dir)/smoke
+
+ifneq ($(filter decimal,$(modules)),)
+decimal_test_objs := $(host_dir)/tests/host/decimal.o $(host_dir)/src/decimal.o
+test: test-decimal
+.PHONY: test-decimal
+test-decimal: $(host_dir)/test-decimal
+	$<
+
+$(host_dir)/test-decimal: $(decimal_test_objs)
+	$(HOST_CC) $^ -o $@
+-include $(decimal_test_objs:.o=.d)
+endif
+
+ifneq ($(filter cli,$(modules)),)
+cli_test_objs := $(host_dir)/tests/host/cli.o $(host_dir)/src/cli.o $(host_dir)/src/decimal.o
+ifneq ($(filter config,$(modules)),)
+cli_test_objs += $(host_dir)/src/config.o
+$(host_dir)/tests/host/cli.o: common += -DTEST_CONFIG
+endif
+test: test-cli
+.PHONY: test-cli
+test-cli: $(host_dir)/test-cli
+	$<
+
+$(host_dir)/test-cli: $(cli_test_objs)
+	$(HOST_CC) $^ -o $@
+-include $(cli_test_objs:.o=.d)
+endif
 
 ifneq ($(filter config,$(AGONVEC_MODULES)),)
 config_test_objs := $(host_dir)/tests/host/config.o $(host_dir)/src/config.o

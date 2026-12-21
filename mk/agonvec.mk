@@ -4,7 +4,9 @@ AGONVEC_ROOT := $(dir $(lastword $(MAKEFILE_LIST)))..
 AGONVEC_CPPFLAGS := -I$(AGONVEC_ROOT)/include
 
 # Register each module with an explicit, root-relative source list.
-AGONVEC_AVAILABLE := config mos_env
+AGONVEC_AVAILABLE := cli config decimal mos_env
+AGONVEC_cli_SOURCES := src/cli.c
+AGONVEC_decimal_SOURCES := src/decimal.c
 AGONVEC_config_SOURCES := src/config.c
 AGONVEC_mos_env_SOURCES := src/mos_env.c src/mos_lookup.asm
 
@@ -13,5 +15,7 @@ ifneq ($(strip $(AGONVEC_UNKNOWN)),)
 $(error Unknown agonvec module(s): $(AGONVEC_UNKNOWN))
 endif
 
-AGONVEC_SOURCES := $(foreach m,$(sort $(AGONVEC_MODULES)),\
+# The common seed option uses the bounded decimal parser.
+AGONVEC_SELECTED := $(sort $(AGONVEC_MODULES) $(if $(filter cli,$(AGONVEC_MODULES)),decimal))
+AGONVEC_SOURCES := $(foreach m,$(AGONVEC_SELECTED),\
     $(addprefix $(AGONVEC_ROOT)/,$(AGONVEC_$(m)_SOURCES)))
