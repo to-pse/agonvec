@@ -16,6 +16,7 @@ include mk/agonvec.mk
 
 HOST_CC ?= cc
 ADL_PREFIX ?= /opt/agondev-0.23
+ADDON ?= ../agonruntime-addon
 adl_cc := $(ADL_PREFIX)/bin/ez80-none-elf-clang
 adl_ld := $(ADL_PREFIX)/bin/ez80-none-elf-ld
 adl_script := $(ADL_PREFIX)/config/linker.conf
@@ -35,7 +36,9 @@ adl_dir := build/adl/$(CONFIG)$(selection)
 sources := $(patsubst $(AGONVEC_ROOT)/%,%,$(AGONVEC_SOURCES))
 host_sources := $(filter-out $(AGONVEC_audio_SOURCES) $(AGONVEC_mos_env_SOURCES) $(AGONVEC_scorestore_SOURCES) \
                             $(AGONVEC_input_SOURCES) $(AGONVEC_rng_SOURCES) $(AGONVEC_vdp_SOURCES) \
-                            $(AGONVEC_resident_SOURCES),$(sources))
+                            $(AGONVEC_resident_SOURCES) $(AGONVEC_csv_SOURCES) $(AGONVEC_csv_wide_SOURCES) \
+                            $(AGONVEC_report_meta_SOURCES) $(AGONVEC_report_platform_SOURCES) \
+                            $(AGONVEC_benchmark_csv_SOURCES),$(sources))
 ifneq ($(filter text_resident,$(modules)),)
 # These objects need the MOS fixture in test-text21, like resident itself.
 host_sources := $(filter-out src/text_resident.c src/text_fields.c src/scores_view.c,$(host_sources))
@@ -49,6 +52,75 @@ endif
 host_objs := $(addprefix $(host_dir)/,$(host_sources:.c=.o) tests/host/smoke.o)
 adl_objs := $(addprefix $(adl_dir)/,$(addsuffix .o,$(basename $(sources))))
 adl_programs := smoke
+ifneq ($(filter csv,$(modules)),)
+adl_programs += csv25 csvfull
+# The standalone SDK has no status-preserving write. Use the addon bridge.
+adl_objs += $(adl_dir)/rt_ffs_write.o
+$(adl_dir)/src/csv.o: common += -I$(ADDON)/include
+$(adl_dir)/rt_ffs_write.o: $(ADDON)/src/rt_ffs_write.src $(ADDON)/include/agon/mos.inc
+	@mkdir -p $(@D)
+	$(ADL_PREFIX)/bin/ez80-none-elf-as -march=ez80+full -I $(ADDON)/include $< -o $@
+
+csv_test_objs := $(addprefix $(host_dir)/,tests/host/csv.o src/csv.o)
+$(csv_test_objs): common += -Itests/host/csv
+ifneq ($(filter csv,$(AGONVEC_MODULES)),)
+test: test-csv
+endif
+.PHONY: test-csv
+test-csv: $(host_dir)/test-csv
+	$<
+$(host_dir)/test-csv: $(csv_test_objs)
+	$(HOST_CC) $^ -o $@
+-include $(csv_test_objs:.o=.d)
+report_host := $(host_dir)/tests/host/report_io.o $(host_dir)/src/csv.o
+$(host_dir)/tests/host/report_io.o: common += -Itests/host/csv
+-include $(host_dir)/tests/host/report_io.d
+endif
+ifneq ($(filter csv_wide,$(modules)),)
+adl_programs += wide
+wide_objs := $(addprefix $(host_dir)/,tests/adl/wide.o src/csv_wide.o src/csv_ratio.o)
+$(host_dir)/wide_vectors.inc: tests/host/wide_vectors.py
+	@mkdir -p $(@D)
+	python3 $< > $@
+$(host_dir)/tests/adl/wide.o $(adl_dir)/tests/adl/wide.o: common += -I$(host_dir)
+$(host_dir)/tests/adl/wide.o $(adl_dir)/tests/adl/wide.o: $(host_dir)/wide_vectors.inc
+$(host_dir)/test-wide: $(wide_objs) $(report_host)
+	$(HOST_CC) $^ -o $@
+.PHONY: test-wide
+test: test-wide
+test-wide: $(host_dir)/test-wide
+	$<
+-include $(wide_objs:.o=.d)
+endif
+ifneq ($(filter report_platform,$(modules)),)
+meta_objs := $(report_host) $(host_dir)/src/report_platform.o
+ifneq ($(filter report_meta,$(modules)),)
+meta_objs += $(host_dir)/src/report_meta.o
+$(host_dir)/tests/host/report_meta.o: common += -DTEST_META
+endif
+$(host_dir)/test-meta: $(host_dir)/tests/host/report_meta.o $(meta_objs)
+	$(HOST_CC) $^ -o $@
+.PHONY: test-meta
+test: test-meta
+test-meta: $(host_dir)/test-meta
+	$<
+-include $(meta_objs:.o=.d) $(host_dir)/tests/host/report_meta.d
+endif
+ifneq ($(filter benchmark_csv,$(modules)),)
+adl_programs += ao az
+bcsv_objs := $(meta_objs) $(addprefix $(host_dir)/src/,benchmark_csv.o csv_wide.o csv_ratio.o)
+bcsv_bins := $(addprefix $(host_dir)/,ao az)
+$(bcsv_bins): $(host_dir)/%: $(host_dir)/tests/adl/%.o $(bcsv_objs)
+	$(HOST_CC) $^ -o $@
+.PHONY: test-bcsv
+test: test-bcsv test-report-build
+test-bcsv: $(bcsv_bins)
+	python3 -B tests/host/check_bcsv.py $^
+-include $(host_dir)/src/benchmark_csv.d $(host_dir)/tests/adl/ao.d $(host_dir)/tests/adl/az.d
+endif
+.PHONY: test-report-build
+test-report-build:
+	python3 -B tests/host/report_build.py
 ifeq ($(modules),config mos_env)
 adl_programs += env04
 endif

@@ -4,13 +4,18 @@ AGONVEC_ROOT := $(dir $(lastword $(MAKEFILE_LIST)))..
 AGONVEC_CPPFLAGS := -I$(AGONVEC_ROOT)/include
 
 # Register each module with an explicit, root-relative source list.
-AGONVEC_AVAILABLE := audio benchmark cli clock config decimal display font input input_auto input_cli mos_env plot resident rng scorecodec scoreedit scoreedit_view scores scores_view scorestore stats text text_fields text_resident vdp
+AGONVEC_AVAILABLE := audio benchmark benchmark_csv cli clock config csv csv_wide decimal display font input input_auto input_cli mos_env plot report_meta report_platform resident rng scorecodec scoreedit scoreedit_view scores scores_view scorestore stats text text_fields text_resident vdp
 AGONVEC_audio_SOURCES := src/audio.c
 AGONVEC_benchmark_SOURCES := src/benchmark.c
+AGONVEC_benchmark_csv_SOURCES := src/benchmark_csv.c
 AGONVEC_cli_SOURCES := src/cli.c
 AGONVEC_clock_SOURCES := src/clock.c
 AGONVEC_decimal_SOURCES := src/decimal.c
 AGONVEC_config_SOURCES := src/config.c
+AGONVEC_csv_SOURCES := src/csv.c
+AGONVEC_csv_wide_SOURCES := src/csv_wide.c src/csv_ratio.c
+AGONVEC_report_platform_SOURCES := src/report_platform.c
+AGONVEC_report_meta_SOURCES := src/report_meta.c
 AGONVEC_display_SOURCES := src/display.c
 AGONVEC_font_SOURCES := src/font.c
 AGONVEC_input_SOURCES := src/input_adl.asm
@@ -40,6 +45,22 @@ $(error Unknown agonvec module(s): $(AGONVEC_UNKNOWN))
 endif
 
 AGONVEC_SELECTED := $(sort $(AGONVEC_MODULES))
+ifneq ($(filter benchmark_csv,$(AGONVEC_SELECTED)),)
+ifneq ($(CONFIG),development)
+$(error agonvec benchmark_csv requires CONFIG=development)
+endif
+AGONVEC_SELECTED := $(sort $(AGONVEC_SELECTED) benchmark csv_wide report_meta)
+AGONVEC_CPPFLAGS += -DAGONVEC_BENCHMARK_CSV=1
+endif
+ifneq ($(filter report_meta,$(AGONVEC_SELECTED)),)
+AGONVEC_SELECTED := $(sort $(AGONVEC_SELECTED) report_platform)
+endif
+ifneq ($(filter csv_wide report_platform,$(AGONVEC_SELECTED)),)
+AGONVEC_SELECTED := $(sort $(AGONVEC_SELECTED) csv)
+endif
+ifneq ($(filter csv,$(AGONVEC_SELECTED)),)
+AGONVEC_CPPFLAGS += -DAGONVEC_CSV=1
+endif
 ifneq ($(filter audio,$(AGONVEC_SELECTED)),)
 AGONVEC_SELECTED := $(sort $(AGONVEC_SELECTED) vdp)
 AGONVEC_CPPFLAGS += -DAGONVEC_AUDIO=1

@@ -19,6 +19,7 @@ make AGONVEC_MODULES=text test adl              # direct vector text and text12.
 make AGONVEC_MODULES=scores test adl            # in-memory ranking and scores13.bin
 make AGONVEC_MODULES=scorecodec test adl        # file formats and codec14.bin
 make AGONVEC_MODULES=scorestore test adl        # injected host I/O and store15.bin
+make AGONVEC_MODULES=csv test adl               # injected host I/O, csv25 and csvfull (see below)
 make AGONVEC_MODULES=clock test adl             # fixed simulation steps
 make AGONVEC_MODULES=stats test adl             # independent frame and step rates
 make AGONVEC_MODULES="clock stats" test adl     # both timing checks in clock16.bin
@@ -150,6 +151,66 @@ with `CONFIG=development`).
 The separate [interactive input test](docs/input.md#interactive-test) builds
 `build/adl/release/inputtest.bin` with `make inputtest`. Copy it to the
 Agon SD card and run `RUNBIN inputtest.bin`. It is not part of `make adl`.
+
+## CSV checks
+
+The [CSV module](docs/csv.md) needs AGONRUNTIME-ADDON 0.1.2 on ADL.
+Set `ADDON=/path/to/agonruntime-addon` if it is not at `../agonruntime-addon`.
+The native test uses its own four-operation fake. The standalone SDK links
+add the addon's `rt_ffs_write` bridge. For an isolated comparison with
+only the addon's headers, startup and archive, run from the project root:
+
+```sh
+make -f tests/adl/csv.mk AGONVEC_MODULES=
+make -f tests/adl/csv.mk AGONVEC_MODULES=csv
+make -f tests/adl/csv.mk CONFIG=development AGONVEC_MODULES=
+make -f tests/adl/csv.mk CONFIG=development AGONVEC_MODULES=csv
+```
+
+Compare `csv25.bin` and `csv25.map` in `build/adl/csv-links/<profile>/{none,csv}`.
+The separate `csvfull.bin` exercises partial and complete multi-row reports.
+For execution, install `dosfstools` and `mtools` and use Fab CLI with image
+support. This creates a fresh 32 MiB FAT16 image, boots twice and checks the
+files after each boot. Evidence stays next to the first binary under `fat-*/`.
+
+```sh
+python3 -B tests/adl/check_csv.py build/adl/csv-links/release/csv/csv25.bin \
+    build/adl/csv-links/development/csv/csvfull.bin \
+    /path/to/agon-cli-emulator --mos /path/to/MOS.bin
+```
+
+## Benchmark CSV checks
+
+Use Python 3.9+ and Git for the host checks. The provenance test makes
+temporary local clones under `build/` and needs a checkout with history.
+Wide arithmetic uses the same Python-generated integer oracle on both CPUs.
+
+```sh
+make AGONVEC_MODULES=csv_wide test adl
+make AGONVEC_MODULES=report_platform test adl
+make AGONVEC_MODULES=report_meta test adl
+make CONFIG=development AGONVEC_MODULES=benchmark_csv test adl
+make test-report-build
+```
+
+`benchmark_csv` is rejected unless `CONFIG=development`. To exercise
+the addon-only links, the two arithmetic settings and the synthetic
+consumers with [generated provenance](docs/benchmark-csv.md#build-provenance):
+
+```sh
+make -f tests/adl/csv.mk CONFIG=development AGONVEC_MODULES=csv_wide
+make -f tests/adl/csv.mk CONFIG=development AGONVEC_MODULES=csv_wide OPT=-O2
+make -f tests/adl/csv.mk CONFIG=development AGONVEC_MODULES=benchmark_csv all probes
+make -f tests/adl/csv.mk CONFIG=development AGONVEC_MODULES="benchmark_csv config mos_env"
+python3 -B tests/adl/check_bcsv.py /path/to/agon-cli-emulator --mos /path/to/MOS.bin
+```
+
+The same FAT16 prerequisites as above apply. `probes` creates separate
+test-only stack watermark binaries. The last build uses the installed
+agondev 0.23 release and generates `ao/` and `az/` metadata under its
+selection directory. The emulator script checks both arithmetic runs,
+real MOS environment reads and complete file bytes on the host. See
+`fat-*/boot.log` there for the probe output.
 
 ## Consumer makefile
 

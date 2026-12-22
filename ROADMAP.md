@@ -6,7 +6,7 @@ candidate. Prefer a tested game-local path when sharing would cost more.
 
 ## What exists
 
-The 0.1.0 development tree builds selected sources with agondev 0.23.
+The 0.1.1 development tree builds selected sources with agondev 0.23.
 Neither game has migrated. Z = AGONZONE (perspective 3D), A = AGONOIDS
 (wrapped 2D), S = a **prospective** side-scrolling vector game. Every S
 entry is a hypothesis.
@@ -18,6 +18,9 @@ entry is a hypothesis.
 | `config` | Parsed settings, optional profile and injected reader → snapshot; independent | Z/A/S, startup, both | 1,017 B code + 225 B constants; 45 B snapshot |
 | `mos_env` | Name and bounded buffer → value and status; MOS 3+ adapter | Z/A/S as needed, startup, both | 625 B code including lookup bridge |
 | `benchmark` | Consumer profile table → effective parameters; optional inline fixed-step state; adds `cli` and `decimal` | Z/A and possibly S, Development only; resolution cold, counting hot | 903 B code + 121 B constants for resolver and options; 9 B per run |
+| [`csv`](docs/csv.md) | Bounded writer and numbered create-new export | Both builds, MOS 3 with addon 0.1.2 | 3,413 B isolated increase including synthetic consumer |
+| [`csv_wide`, `report_platform`, `report_meta`](docs/benchmark-csv.md) | Independently selected numeric and descriptive fields above CSV | Both builds, outside measurement | 1,290 B wide, 507 B compact or 2,305 B full metadata above CSV |
+| [`benchmark_csv`](docs/benchmark-csv.md) | Schema-2 core and game callbacks | Development, after measurement | Synthetic consumers, 4,061 B core above dependencies |
 | [`plot`](docs/plot.md) | Caller span and points → bounded absolute/relative PLOT groups; independent | Z/A/S, drawing, both builds | 520 B code; 16 B per writer plus caller buffer |
 | [`display`](docs/display.md) | Aspect → 640×480 profile, local distances and anchors; config types only | Z/A/S, setup and drawing, both builds | 53 B initialization plus inline operations; 1 B per profile |
 | [`font`](docs/font.md) | Character, height and length → strokes, metrics and aligned origins; inline display anchors only | Z/A/S, setup and drawing, both builds | 240 B code plus inline operations; 426 B constants; 3 B per size |
@@ -157,8 +160,9 @@ transport or layout mistakes without changing a 2D world's dimensions.
 **31.** Reconcile only the duplication still demonstrated by both migrations.
 Decide whether optional statistics, reporting or a small measurement adapter
 earn a common home. Keep submission and confirmation labels distinct.
-Defer shared CSV schemas, histogram suites, renderer comparisons and replay
-tools until needed; retain working game-local reports meanwhile.
+Validate the shared benchmark CSV schema during integration. Defer histogram
+suites, renderer comparisons and replay tools until needed; retain working
+game-local reports meanwhile.
 
 **32.** Verify selected and excluded modules, dependency revisions, map
 contents, reproducible clean builds, stack margins and game acceptance on

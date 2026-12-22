@@ -7,6 +7,10 @@ from parsed options and an injected reader. The optional `mos_env` module
 reads named MOS system variables.
 Development builds can select [benchmark profiles](docs/benchmark.md)
 to resolve run parameters before startup.
+Both profiles can select [CSV export](docs/csv.md) to create a numbered
+file from a static header and a bounded row emitter. Optional [wide fields,
+report metadata and Development benchmark export](docs/benchmark-csv.md)
+add schema-2 reporting after a run.
 
 Run `make test` for native tests or `make adl` for the eZ80 build.
 See [BUILD.md](BUILD.md) for requirements and integration,
