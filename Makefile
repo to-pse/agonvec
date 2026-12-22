@@ -61,6 +61,9 @@ endif
 ifneq ($(filter scores,$(modules)),)
 adl_programs += scores13
 endif
+ifneq ($(filter scorecodec,$(modules)),)
+adl_programs += codec14
+endif
 adl_bins := $(addprefix $(adl_dir)/,$(addsuffix .bin,$(adl_programs)))
 
 .PHONY: all host adl test clean
@@ -69,6 +72,18 @@ host: $(host_dir)/smoke
 adl: $(adl_bins)
 test: host
 	$(host_dir)/smoke
+
+ifneq ($(filter scorecodec,$(modules)),)
+codec_test_objs := $(addprefix $(host_dir)/,tests/host/scorecodec.o src/scorecodec.o src/scores.o src/decimal.o)
+test: test-scorecodec
+.PHONY: test-scorecodec
+test-scorecodec: $(host_dir)/test-scorecodec
+	$<
+
+$(host_dir)/test-scorecodec: $(codec_test_objs)
+	$(HOST_CC) $^ -o $@
+-include $(codec_test_objs:.o=.d)
+endif
 
 ifneq ($(filter scores,$(modules)),)
 scores_test_objs := $(host_dir)/tests/host/scores.o $(host_dir)/src/scores.o

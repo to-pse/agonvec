@@ -17,6 +17,7 @@ make AGONVEC_MODULES=font test adl              # glyphs, metrics and font11.bin
 make AGONVEC_MODULES="font display plot" test adl  # also check cell positioning on host
 make AGONVEC_MODULES=text test adl              # direct vector text and text12.bin
 make AGONVEC_MODULES=scores test adl            # in-memory ranking and scores13.bin
+make AGONVEC_MODULES=scorecodec test adl        # file formats and codec14.bin
 make AGONVEC_MODULES=decimal test adl           # bounded decimal fields only
 make AGONVEC_MODULES="cli config" test adl      # native resolver integration
 make AGONVEC_MODULES="cli config mos_env" test adl  # also build cli05.bin
@@ -66,6 +67,8 @@ python3 -B tests/adl/check_text.py build/adl/release/display-font-plot-text/text
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 python3 -B tests/adl/check_scores.py build/adl/release/scores/scores13.bin \
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
+python3 -B tests/adl/check_scorecodec.py build/adl/release/decimal-scorecodec-scores/codec14.bin \
+    /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 ```
 
 `bench06` checks profile resolution. `bench07` checks run transitions and
@@ -76,6 +79,8 @@ selected it also checks the exact command bytes for a square in each aspect.
 `font11` checks decoded paths, sizes, line extents and anchored cell positions.
 `text12` compares in-memory PLOT bytes and pen state, including rollback.
 `scores13` checks top-ten order, ties, 32-bit boundaries and storage guards.
+`codec14` imports both legacy formats and checks exact version 1 bytes,
+round trips and rejection paths in memory.
 
 ## Consumer makefile
 
@@ -114,6 +119,9 @@ the generated list or require a device runtime.
 
 The [highscore table](docs/scores.md) selects only `src/scores.c` in
 either profile. The caller supplies the entry array.
+
+The [highscore codec](docs/scorecodec.md) selects `src/scorecodec.c` and
+adds `scores` and `decimal` once in either profile.
 
 The optional [benchmark module](docs/benchmark.md) requires
 `CONFIG=development` before inclusion. Make rejects other profiles. It adds

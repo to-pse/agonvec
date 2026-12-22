@@ -2,11 +2,19 @@
 
 The 0.1.0 development tree provides startup configuration, CLI parsing,
 Development-only benchmark control, direct PLOT output, display geometry,
-vector font data with logical metrics, direct text output and highscore tables.
+vector font data with logical metrics, direct text output, highscore tables
+and an in-memory highscore file codec.
 Game integration is pending.
 Read [DESIGN.md](DESIGN.md) for constraints and [ROADMAP.md](ROADMAP.md)
-for the proposed sequence. Next: agree on the versioned score format, then
-implement the legacy readers and a single new writer.
+for the proposed sequence. Next: MOS score persistence and recovery.
+
+[scorecodec](docs/scorecodec.md) reads both legacy formats and writes only
+`AGONVEC-HIGHSCORES-1`. Supply the exact game ID and a complete, immutable
+file span. Decode preserves the table on failure. `codec14` checks both
+imports and exact output via RUNBIN. For ten places and an eight-byte ID,
+allow 188 bytes of input and 187 of output. Check EOF separately: a shorter
+AGONOIDS file ending at a row boundary can still be valid. Migrate only at
+the next regular save and preserve a known good copy.
 
 The independent [scores](docs/scores.md) module ranks positive `uint32_t`
 scores in caller storage. Keep equal scores in arrival order. Initials are

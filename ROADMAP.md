@@ -23,9 +23,10 @@ entry is a hypothesis.
 | [`font`](docs/font.md) | Character, height and length → strokes, metrics and aligned origins; inline display anchors only | Z/A/S, setup and drawing, both builds | 240 B code plus inline operations; 426 B constants; 3 B per size |
 | [`text`](docs/text.md) | Prepared size and glyph or byte span → direct PLOT list; adds `display`, `font`, `plot` | Z/A/S, setup and drawing, both builds | 1,155 B code; 16 B per prepared size |
 | [`scores`](docs/scores.md) | Caller storage, initials and score → rank or stable insertion; independent | Z/A/S, score handling, both builds | 624 B code; 5 B per table plus 7 B per place |
+| [`scorecodec`](docs/scorecodec.md) | Game ID and byte span ↔ table; adds `scores`, `decimal` | Z/A/S, load and save, both builds | 1,850 B code + 73 B constants; caller buffer |
 
 These are object or state sizes at `-Oz`, not additive binary forecasts.
-All ten modules have zero mutable static data. Enabling
+All eleven modules have zero mutable static data. Enabling
 `benchmark` added 1,063 B to the CLI smoke binary including optional-value
 support and one extra helper. Using only profiles adds no run-controller
 code. See [build selections](BUILD.md) and [run semantics](docs/benchmark.md).
@@ -43,7 +44,7 @@ service does not imply a mandatory runtime package.
 | `clock` | Tick samples and previous phase → elapsed time, due updates and remainder | None for arithmetic; caller reads time | Z/A/S H | Per-clock state, wrap and catch-up cost |
 | `vdp` | Explicit byte spans, video setup and frame boundaries → send, swap, drain, status | MOS/VDP services, clock samples | Z/A/S C+H | Batch size, pending echo, blocking time; no mandatory replay area |
 | `resident` | Owned ID ranges and prepared groups → upload, call, update, release | `vdp`; uses list operations where needed | Z/A/S if beneficial C+H | ID bookkeeping, VDP memory, upload and wire savings |
-| `score_io` | Game identity, paths and table → verified import/save and recovery status | `scores`, `decimal`; isolate MOS file calls from byte codec | Z/A/S C | Staging, validation scratch, worst save stack and SD operations |
+| `score_io` | Game identity, paths and table → verified import/save and recovery status | `scorecodec`; isolate MOS file calls from byte codec | Z/A/S C | Staging, validation scratch, worst save stack and SD operations |
 | `input` | Keyboard and two port samples, previous masks → levels, edges and release gates | Key map and GPIO for sampling only | Z/A/S H | Per-source masks and polling rate |
 | `audio` | Owned channel plan, ordered commands → bounded setup, packet bytes and cleanup | `vdp` transport and low-level audio services | Z/A/S C+H | Ownership, peak event burst and UART traffic |
 | `clip` | Wide raster segments → visible endpoints or rejection | Display bounds, no projection | Z; A/S only if needed H | Branches, division and endpoint precision |
@@ -77,7 +78,7 @@ Scores and input can proceed independently of the graphics sequence.
 | 11 · done | Common font data and logical layout, using 10 for anchors. | All 48 paths matched on host. Host and ADL emulator checks passed for metrics and alignment. Compared ASCII and packed links. |
 | 12 · done | Direct glyph and line output on 09–11. | Host checks matched all paths at both aspects and heights 6…72. RUNBIN checked bytes, dots, pen and rollback. Maximum 102 B per glyph. |
 | 13 · done | Independent highscore tables with 1…255 places. | Host reference sequences and RUNBIN top ten passed for stable ties, positive 32-bit scores, eviction, initials and storage bounds. |
-| 14 | Legacy readers and one new writer on 13 + `decimal`. Agree on the versioned format first. | Both legacy fixtures and new round trip; reject bad order, range, counts, truncation where detectable and foreign game identity. No legacy writes. |
+| 14 · done | Both legacy readers and AGONVEC version 1 reader/writer on 13 + `decimal`. | Host and RUNBIN checked imports, game identity, exact bytes and error handling. Failed reads preserve the table. |
 | 15 | MOS score persistence on 14. | Fault-inject short I/O, invalid primary, usable backup or temporary file, failed renames and failed restoration. Verify with disposable target files and bound scratch use. |
 | 16 | Elapsed ticks and bounded step calculation. | Wrap, zero and multiple updates, catch-up cap, pause and retained phase with synthetic samples. No loop or automatic clock polling. |
 | 17 | Keyboard and two independent joystick sources. | Verify simultaneous presses, both fire bits where supported, A port selection, Z merged input, release gates, repeat and zero/multiple-update frames. |
@@ -159,9 +160,8 @@ layer graph, terrain generator or particle engine on speculation.
 ## Decisions still open
 
 - **Before text adoption:** select sizes and prepared captions per consumer.
-- **Before 14–15:** new file identifier, game discriminator, integrity and
-  end marker, path migration, oversized imports and recovery after failed
-  replacement. Preserve readable originals and never write a legacy format.
+- **Before 15:** decide how to stage, verify and recover files after failed
+  replacement. Preserve readable originals and migrate on regular save only.
 - **Before 17–21:** verify second-button availability on target hardware;
   determine ID ranges, upload budgets, audio channel plans and acceptable
   fallback per consumer. A header bit alone is not a hardware guarantee.
