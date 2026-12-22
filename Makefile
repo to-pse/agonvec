@@ -49,6 +49,9 @@ endif
 ifneq ($(filter plot,$(modules)),)
 adl_programs += plot09
 endif
+ifneq ($(filter display,$(modules)),)
+adl_programs += display10
+endif
 adl_bins := $(addprefix $(adl_dir)/,$(addsuffix .bin,$(adl_programs)))
 
 .PHONY: all host adl test clean
@@ -57,6 +60,22 @@ host: $(host_dir)/smoke
 adl: $(adl_bins)
 test: host
 	$(host_dir)/smoke
+
+ifneq ($(filter display,$(modules)),)
+display_test_objs := $(host_dir)/tests/host/display.o $(host_dir)/src/display.o
+ifneq ($(filter plot,$(modules)),)
+display_test_objs += $(host_dir)/src/plot.o
+$(host_dir)/tests/host/display.o $(adl_dir)/tests/adl/display10.o: common += -DTEST_PLOT
+endif
+test: test-display
+.PHONY: test-display
+test-display: $(host_dir)/test-display
+	$<
+
+$(host_dir)/test-display: $(display_test_objs)
+	$(HOST_CC) $^ -o $@
+-include $(display_test_objs:.o=.d)
+endif
 
 ifneq ($(filter plot,$(modules)),)
 plot_test_objs := $(host_dir)/tests/host/plot.o $(host_dir)/src/plot.o

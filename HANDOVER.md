@@ -1,9 +1,14 @@
 # Development handover
 
 The 0.1.0 development tree provides startup configuration, CLI parsing,
-Development-only benchmark control and direct PLOT output. Game integration is pending.
+Development-only benchmark control, direct PLOT output and display geometry.
+Game integration is pending.
 Read [DESIGN.md](DESIGN.md) for constraints and [ROADMAP.md](ROADMAP.md)
-for the proposed sequence. Next: display geometry and anchors.
+for the proposed sequence. Next: shared font data and metrics.
+
+Initialize [display](docs/display.md) once per layout. Keep raster anchors
+fixed and round each logical X offset from the same origin. `display10`
+checks both aspects and, when `plot` is selected, the resulting command bytes.
 
 The optional [PLOT writer](docs/plot.md) builds complete command groups
 in caller storage. `plot09` checks bytes and state via RUNBIN. Keep its

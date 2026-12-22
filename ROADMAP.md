@@ -19,9 +19,10 @@ entry is a hypothesis.
 | `mos_env` | Name and bounded buffer → value and status; MOS 3+ adapter | Z/A/S as needed, startup, both | 625 B code including lookup bridge |
 | `benchmark` | Consumer profile table → effective parameters; optional inline fixed-step state; adds `cli` and `decimal` | Z/A and possibly S, Development only; resolution cold, counting hot | 903 B code + 121 B constants for resolver and options; 9 B per run |
 | [`plot`](docs/plot.md) | Caller span and points → bounded absolute/relative PLOT groups; independent | Z/A/S, drawing, both builds | 520 B code; 16 B per writer plus caller buffer |
+| [`display`](docs/display.md) | Aspect → 640×480 profile, local distances and anchors; config types only | Z/A/S, setup and drawing, both builds | 53 B initialization plus inline operations; 1 B per profile |
 
 These are object or state sizes at `-Oz`, not additive binary forecasts.
-All six modules have zero mutable static data. Enabling
+All seven modules have zero mutable static data. Enabling
 `benchmark` added 1,063 B to the CLI smoke binary including optional-value
 support and one extra helper. Using only profiles adds no run-controller
 code. See [build selections](BUILD.md) and [run semantics](docs/benchmark.md).
@@ -36,7 +37,6 @@ service does not imply a mandatory runtime package.
 
 | Candidate | Caller supplies → mechanism returns or emits | Dependencies | Users / path | Main cost to measure |
 |---|---|---|---|---|
-| `display` | Raster and aspect → anchors, local offsets, clip bounds | Typed settings, no resolver link | Z/A/S C+H | Small profile, rounding and per-point cost |
 | `font` | Selected constant strokes, size and string → glyphs, advances, width and aligned origins | None for metrics | Z/A/S C+H | Constant tables and lookups; no upload or frame buffer |
 | `text` | Positioned glyphs → relative strokes, direct captions or upload bytes | `font`, `plot`, `display`; residency optional | Z/A/S C+H | Worst glyph, setup work and repeated HUD traffic |
 | `clock` | Tick samples and previous phase → elapsed time, due updates and remainder | None for arithmetic; caller reads time | Z/A/S H | Per-clock state, wrap and catch-up cost |
@@ -73,7 +73,7 @@ Scores and input can proceed independently of the graphics sequence.
 | Order | Work and prerequisite | Exit check |
 |---|---|---|
 | 09 · done | Bounded display-list writer and direct PLOT primitives. | Host and ADL emulator checks passed for reference bytes, signed limits, capacity, reuse and pen tracking. ADL packing costs compared statically. |
-| 10 | Display geometry and anchors, independent of transport. | Both aspects on the same raster; test negative offsets, edges, shared origins and rounding without drift. No world-size decision. |
+| 10 · done | Display geometry and anchors, independent of transport. | Host and ADL emulator checks passed for both aspects, rounding, common origins, bounds and PLOT bytes. |
 | 11 | Common font data and layout, using 10 for aspect-aware positioning. | Compare every shared character by identity, A punctuation, spaces, fallback, empty text, all used sizes, width and horizontal/vertical anchors. Compare constant footprints. |
 | 12 | Glyph and caption emission on 09–11. | Match direct expanded strokes, large dots, pen and alignment for title, HUD and score examples. Bound worst-case output; no per-frame font conversion requirement. |
 | 13 | Score table and insertion, independent of graphics. | Configurable capacities, stable ties, nonzero scores, full table and initials validation. No file or eligibility logic. |

@@ -11,6 +11,8 @@ make adl                         # build the MOS program and link map
 make -j2                         # both builds, release by default
 make CONFIG=development test adl
 make AGONVEC_MODULES=plot test adl              # direct PLOT lists and plot09.bin
+make AGONVEC_MODULES=display test adl           # geometry and display10.bin
+make AGONVEC_MODULES="display plot" test adl    # also compare corrected PLOT bytes
 make AGONVEC_MODULES=decimal test adl           # bounded decimal fields only
 make AGONVEC_MODULES="cli config" test adl      # native resolver integration
 make AGONVEC_MODULES="cli config mos_env" test adl  # also build cli05.bin
@@ -50,11 +52,17 @@ python3 -B tests/adl/check_benchmark.py build/adl/development/benchmark-cli-deci
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 python3 -B tests/adl/check_plot.py build/adl/release/plot/plot09.bin \
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
+python3 -B tests/adl/check_display.py build/adl/release/display/display10.bin \
+    /path/to/agon-cli-emulator --mos /path/to/MOS.bin
+python3 -B tests/adl/check_display.py build/adl/release/display-plot/display10.bin \
+    /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 ```
 
 `bench06` checks profile resolution. `bench07` checks run transitions and
 the final increments near 24- and 32-bit limits using prepared counters.
 `plot09` checks command bytes, capacity failures and pen tracking in memory.
+`display10` checks local offsets and anchors on both profiles. With `plot`
+selected it also checks the exact command bytes for a square in each aspect.
 
 ## Consumer makefile
 
@@ -78,6 +86,10 @@ and owns the final link.
 
 The independent [PLOT writer](docs/plot.md) selects only `src/plot.c` in
 either profile. It requires no device or transport services.
+
+The [display geometry module](docs/display.md) selects `src/display.c`
+in either profile. Its inline operations use native integers. It uses
+`av_aspect` from `config.h` without selecting `config` or `plot`.
 
 The optional [benchmark module](docs/benchmark.md) requires
 `CONFIG=development` before inclusion. Make rejects other profiles. It adds
