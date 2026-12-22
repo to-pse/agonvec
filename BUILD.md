@@ -25,6 +25,8 @@ make AGONVEC_MODULES="clock stats" test adl     # both timing checks in clock16.
 make AGONVEC_MODULES=input test adl             # physical masks, edges and repeat
 make AGONVEC_MODULES="input_auto input_cli" test adl  # also selection and CLI
 make inputtest                                 # interactive MOS input diagnostics
+make AGONVEC_MODULES=scoreedit test-scoreedit adl       # editor logic and edit18.bin
+make AGONVEC_MODULES=scoreedit_view test-scoreedit adl  # include both vector layouts
 make AGONVEC_MODULES=decimal test adl           # bounded decimal fields only
 make AGONVEC_MODULES="cli config" test adl      # native resolver integration
 make AGONVEC_MODULES="cli config mos_env" test adl  # also build cli05.bin
@@ -82,6 +84,8 @@ python3 -B tests/adl/check_clock.py build/adl/release/clock-stats/clock16.bin \
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 python3 -B tests/adl/check_input.py build/adl/release/cli-decimal-input-input_auto-input_cli/input17.bin \
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
+python3 -B tests/adl/check_scoreedit.py build/adl/release/display-font-plot-scoreedit-scoreedit_view-scores-text/edit18.bin \
+    /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 ```
 
 `bench06` checks profile resolution. `bench07` checks run transitions and
@@ -100,6 +104,8 @@ It changes test files through MOS and the host verifies the final bytes.
 timing modules. The host timing tests use synthetic samples only.
 `input17` checks the MOS bitmap and GPIO reads against SDK accessors, then
 uses synthetic masks. The checker supplies the arguments for `input_cli`.
+`edit18` uses synthetic input and ticks. With `scoreedit_view` it also
+checks the generated PLOT list in memory for both aspects.
 
 The separate [interactive input test](docs/input.md#interactive-test) builds
 `build/adl/release/inputtest.bin` with `make inputtest`. Copy it to the
@@ -150,6 +156,10 @@ The [MOS score store](docs/scorestore.md) adds `scorecodec` and enables
 its private inspection path with `AGONVEC_SCORESTORE`. Apply the manifest's
 `AGONVEC_CPPFLAGS` to all sources. Use MOS 3 FatFS services on the target.
 The host test links the same store source against test-only replacements.
+
+The [initials editor](docs/scoreedit.md) adds `scores`. Its input and tick
+helpers are inline. `scoreedit_view` adds `scoreedit` and `text`, including
+`display`, `font` and `plot`. Neither selection adds MOS or file access.
 
 For [timing](docs/clock.md), `clock` and `stats` each select just their own
 C file. The interval helpers and ADL MOS sampler are header-only and can

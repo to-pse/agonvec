@@ -30,9 +30,11 @@ entry is a hypothesis.
 | [`input`](docs/input.md) | Keyboard map and port word → three masks; inline merge, edges, gate and repeat | Z/A/S, each sample, both builds | 108 B ADL sampler; 3 B sample, 3 B per edge state |
 | [`input_auto`](docs/input.md#options-and-interactive-selection) | Observed fire gesture → selected port and/or button count; adds `input` | Z/A/S, optional setup, both builds | 240 B code; 2 B state |
 | [`input_cli`](docs/input.md#options-and-interactive-selection) | Two option descriptors; adds `input`, `cli` and `decimal` | Z/A/S, startup, both builds | 259 B code + 156 B constants; 2 B in CLI arguments |
+| [`scoreedit`](docs/scoreedit.md) | Explicit levels, key and ticks → three initials and finish reason; adds `scores`, uses inline input and timing | Z/A/S, initials entry, both builds | 732 B code + 44 B constants; 20 B state |
+| [`scoreedit_view`](docs/scoreedit.md#optional-vector-view) | Editor, score and tick → bounded vector page; adds `scoreedit` and `text` | Z/A/S, redraw, both builds | 933 B code + 110 B constants; 4,542 B sufficient for output |
 
 These are object or state sizes at `-Oz`, not additive binary forecasts.
-All seventeen modules have zero mutable static data. Enabling
+All nineteen modules have zero mutable static data. Enabling
 `benchmark` added 1,063 B to the CLI smoke binary including optional-value
 support and one extra helper. Using only profiles adds no run-controller
 code. See [build selections](BUILD.md) and [run semantics](docs/benchmark.md).
@@ -49,7 +51,6 @@ service does not imply a mandatory runtime package.
 |---|---|---|---|---|
 | `vdp` | Explicit byte spans, video setup and frame boundaries → send, swap, drain, status | MOS/VDP services, clock samples | Z/A/S C+H | Batch size, pending echo, blocking time; no mandatory replay area |
 | `resident` | Owned ID ranges and prepared groups → upload, call, update, release | `vdp`; uses list operations where needed | Z/A/S if beneficial C+H | ID bookkeeping, VDP memory, upload and wire savings |
-| `initials` | Actions and elapsed time → current or accepted three-byte initials | `scores` character rules, timing and input | Z/A/S C | Editor state, repeat and inactivity handling |
 | `audio` | Owned channel plan, ordered commands → bounded setup, packet bytes and cleanup | `vdp` transport and low-level audio services | Z/A/S C+H | Ownership, peak event burst and UART traffic |
 | `clip` | Wide raster segments → visible endpoints or rejection | Display bounds, no projection | Z; A/S only if needed H | Branches, division and endpoint precision |
 | `project3d` | Bounded camera coordinates and projection parameters → projected points | Optional ez80math; game selects visibility and models | Z only for now H | Transform cost, intermediate ranges, fallback and scratch |
@@ -86,7 +87,7 @@ Scores and input can proceed independently of the graphics sequence.
 | 16 · done | MOS ticks, intervals, bounded fixed steps and optional elapsed-window rates. | Host reference sequences and RUNBIN checked wrap, phase, pause, overload and rate counters. Live MOS samples advanced in Fab. |
 | 17 · done | Parallel keyboard and two joystick masks, two fire buttons, optional CLI and interactive selection. Games choose fallback actions. | Host and RUNBIN checked port combinations, ambiguity, edges across zero/multiple updates, gates and repeat. Fab GPIO readings do not establish physical wiring. |
 | 17a · done | Standalone [interactive input test](docs/input.md#interactive-test) for raw GPIO, physical masks, merged edges and detection. | Fab CLI checked startup, restart and Esc return to MOS. Visual and physical controller checks remain manual. |
-| 18 | Shared highscore initials editor on 13, 16 and 17. Start at `AAA` with a default 15-second inactivity timeout. | Restart the timer on actual interaction. Automatically accept the current initials on timeout. Check edits, repeat, acceptance and idle input. |
+| 18 · done | Shared initials editor on 13, 16 and 17, optional direct vector layout. | Host and RUNBIN checked `AAA`, editing, repeat, one-shot confirmation, 15-second inactivity timeout and PLOT output at both aspects. |
 | 19 | Ordered VDP transport, synchronization and mode lifecycle on 09, with tick handling from 16. | Reproduce submission-only and confirmed paths separately. Verify early flush, drain, timeout, mismatch and cleanup before adding resident traffic. |
 | 20 | Optional resident paths on 19. | Probe busy IDs, partial upload, cleanup, direct fallback and identical expanded drawing including final pen. Keep Z-specific mutable programs local initially. |
 | 21 | Bind text from 12 to 20; exercise score-page and initials layouts using 13 and 18. | Compare direct and resident text, changed digits, selection marker and large pages. Keep game-specific presentation and HUD caches. |

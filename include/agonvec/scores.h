@@ -8,6 +8,9 @@
 
 enum { AV_SCORES_MAX_CAPACITY = 255 };
 
+/* Both games cycle through the valid initials in this order. */
+#define AV_SCORES_ALPHABET "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .-!?*&"
+
 typedef struct {
     uint32_t score;
     char initials[3];  /* exactly three bytes, no terminator */

@@ -4,7 +4,7 @@ AGONVEC_ROOT := $(dir $(lastword $(MAKEFILE_LIST)))..
 AGONVEC_CPPFLAGS := -I$(AGONVEC_ROOT)/include
 
 # Register each module with an explicit, root-relative source list.
-AGONVEC_AVAILABLE := benchmark cli clock config decimal display font input input_auto input_cli mos_env plot scorecodec scores scorestore stats text
+AGONVEC_AVAILABLE := benchmark cli clock config decimal display font input input_auto input_cli mos_env plot scorecodec scoreedit scoreedit_view scores scorestore stats text
 AGONVEC_benchmark_SOURCES := src/benchmark.c
 AGONVEC_cli_SOURCES := src/cli.c
 AGONVEC_clock_SOURCES := src/clock.c
@@ -19,6 +19,8 @@ AGONVEC_input_cli_SOURCES := src/input_cli.c
 AGONVEC_mos_env_SOURCES := src/mos_env.c src/mos_lookup.asm
 AGONVEC_plot_SOURCES := src/plot.c
 AGONVEC_scorecodec_SOURCES := src/scorecodec.c
+AGONVEC_scoreedit_SOURCES := src/scoreedit.c
+AGONVEC_scoreedit_view_SOURCES := src/scoreedit_view.c
 AGONVEC_scores_SOURCES := src/scores.c
 AGONVEC_scorestore_SOURCES := src/scorestore.c
 AGONVEC_stats_SOURCES := src/stats.c
@@ -30,6 +32,12 @@ $(error Unknown agonvec module(s): $(AGONVEC_UNKNOWN))
 endif
 
 AGONVEC_SELECTED := $(sort $(AGONVEC_MODULES))
+ifneq ($(filter scoreedit_view,$(AGONVEC_SELECTED)),)
+AGONVEC_SELECTED := $(sort $(AGONVEC_SELECTED) scoreedit text)
+endif
+ifneq ($(filter scoreedit,$(AGONVEC_SELECTED)),)
+AGONVEC_SELECTED := $(sort $(AGONVEC_SELECTED) scores)
+endif
 ifneq ($(filter input_cli,$(AGONVEC_SELECTED)),)
 AGONVEC_SELECTED := $(sort $(AGONVEC_SELECTED) cli input)
 AGONVEC_CPPFLAGS += -DAGONVEC_INPUT_CLI=1

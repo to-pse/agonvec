@@ -85,6 +85,12 @@ endif
 ifneq ($(filter scorestore,$(modules)),)
 adl_programs += store15
 endif
+ifneq ($(filter scoreedit,$(modules)),)
+adl_programs += edit18
+endif
+ifneq ($(filter scoreedit_view,$(modules)),)
+$(adl_dir)/tests/adl/edit18.o $(host_dir)/tests/host/scoreedit.o: common += -DTEST_SCOREEDIT_VIEW
+endif
 adl_bins := $(addprefix $(adl_dir)/,$(addsuffix .bin,$(adl_programs)))
 
 .PHONY: all host adl test clean inputtest
@@ -102,6 +108,21 @@ ifeq ($(filter input_auto input_cli,$(modules)),input_auto input_cli)
 inputtest_bin := build/adl/$(CONFIG)/inputtest.bin
 $(inputtest_bin): $(adl_dir)/tests/interactive/inputtest.o
 -include $(adl_dir)/tests/interactive/inputtest.d
+endif
+
+ifneq ($(filter scoreedit,$(modules)),)
+edit_test_objs := $(host_dir)/tests/host/scoreedit.o $(host_dir)/src/scoreedit.o $(host_dir)/src/scores.o
+ifneq ($(filter scoreedit_view,$(modules)),)
+edit_test_objs += $(addprefix $(host_dir)/src/,scoreedit_view.o display.o font.o plot.o text.o)
+endif
+test: test-scoreedit
+.PHONY: test-scoreedit
+test-scoreedit: $(host_dir)/test-scoreedit
+	$<
+
+$(host_dir)/test-scoreedit: $(edit_test_objs)
+	$(HOST_CC) $^ -o $@
+-include $(edit_test_objs:.o=.d)
 endif
 
 ifneq ($(filter input,$(modules)),)

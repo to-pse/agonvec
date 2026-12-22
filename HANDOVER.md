@@ -3,10 +3,18 @@
 The 0.1.0 development tree provides startup configuration, CLI parsing,
 Development-only benchmark control, direct PLOT output, display geometry,
 vector font data with logical metrics, direct text output, highscore tables,
-an in-memory highscore file codec, MOS score persistence, timing and input.
+an in-memory highscore file codec, MOS score persistence, timing, input
+and a highscore initials editor.
 Game integration is pending.
 Read [DESIGN.md](DESIGN.md) for constraints and [ROADMAP.md](ROADMAP.md)
-for the proposed sequence. Next: shared highscore initials editor (18).
+for the proposed sequence. Next: VDP transport and synchronization (19).
+
+[Initials editor](docs/scoreedit.md): seed `scoreedit` with the held mask,
+ASCII key and current tick. Poll once per sample. Only the finishing update
+returns true; distinguish confirmation from timeout via `status`. Insert
+the three bytes and save in the game. `scoreedit_view` appends the page
+in the current colour; 4,542 B free is sufficient. `edit18` exercises both
+aspects, rollback, repeat, key gating and the 15-second deadline under MOS.
 
 17a: `make inputtest` builds the [interactive diagnostic](docs/input.md#interactive-test)
 at `build/adl/release/inputtest.bin`. Run it on hardware or in the graphical
