@@ -34,7 +34,8 @@ host_dir := build/host/$(CONFIG)$(selection)
 adl_dir := build/adl/$(CONFIG)$(selection)
 sources := $(patsubst $(AGONVEC_ROOT)/%,%,$(AGONVEC_SOURCES))
 host_sources := $(filter-out $(AGONVEC_mos_env_SOURCES) $(AGONVEC_scorestore_SOURCES) \
-                            $(AGONVEC_input_SOURCES) $(AGONVEC_vdp_SOURCES),$(sources))
+                            $(AGONVEC_input_SOURCES) $(AGONVEC_vdp_SOURCES) \
+                            $(AGONVEC_resident_SOURCES),$(sources))
 ifneq ($(filter input,$(modules)),)
 host_sources += $(AGONVEC_input_HOST_SOURCES)
 endif
@@ -95,9 +96,13 @@ endif
 ifneq ($(filter vdp,$(modules)),)
 adl_programs += vdp19
 endif
+ifneq ($(filter resident,$(modules)),)
+adl_programs += res20
+$(adl_dir)/res20.bin: test_wrap := --wrap=_mos_puts --wrap=_av_vdp_cursor
+endif
 adl_bins := $(addprefix $(adl_dir)/,$(addsuffix .bin,$(adl_programs)))
 
-.PHONY: all host adl test clean inputtest
+.PHONY: all host adl test clean inputtest residenttest
 all: host adl
 host: $(host_dir)/smoke
 adl: $(adl_bins)
@@ -107,6 +112,26 @@ test: host
 # Resolve the interactive program's own modules without changing other goals.
 inputtest:
 	$(MAKE) AGONVEC_MODULES="input_auto input_cli" build/adl/$(CONFIG)/inputtest.bin
+
+residenttest:
+	$(MAKE) AGONVEC_MODULES=resident build/adl/$(CONFIG)/residenttest.bin
+
+ifneq ($(filter resident,$(modules)),)
+residenttest_bin := build/adl/$(CONFIG)/residenttest.bin
+$(residenttest_bin): $(adl_dir)/tests/interactive/residenttest.o
+-include $(adl_dir)/tests/interactive/residenttest.d
+
+resident_test_objs := $(addprefix $(host_dir)/,tests/host/resident.o src/resident.o src/vdp.o src/plot.o)
+$(host_dir)/tests/host/resident.o: common += -Itests/host/vdp
+test: test-resident
+.PHONY: test-resident
+test-resident: $(host_dir)/test-resident
+	$<
+
+$(host_dir)/test-resident: $(resident_test_objs)
+	$(HOST_CC) $^ -o $@
+-include $(resident_test_objs:.o=.d)
+endif
 
 ifeq ($(filter input_auto input_cli,$(modules)),input_auto input_cli)
 inputtest_bin := build/adl/$(CONFIG)/inputtest.bin
@@ -361,11 +386,11 @@ $(host_dir)/smoke: $(host_objs)
 
 # Only standalone ADL test programs link the SDK startup and runtime.
 $(adl_bins): $(adl_dir)/%.bin: $(adl_dir)/tests/adl/%.o
-$(adl_bins) $(inputtest_bin): $(adl_objs) $(adl_script) $(ADL_PREFIX)/lib/libagon.a
+$(adl_bins) $(inputtest_bin) $(residenttest_bin): $(adl_objs) $(adl_script) $(ADL_PREFIX)/lib/libagon.a
 	$(adl_ld) -defsym=RAM_START=0x040000 -defsym=RAM_SIZE=0x070000 \
 	    -defsym=STACKTOP=0x0B0000 -defsym=_has_exit_handler=0 \
 	    -T $(adl_script) --oformat binary -Map=$(@:.bin=.map) \
-	    -o $@ $(filter %.o,$^) -L$(ADL_PREFIX)/lib -lagon
+	    -o $@ $(test_wrap) $(filter %.o,$^) -L$(ADL_PREFIX)/lib -lagon
 	$(ADL_PREFIX)/bin/agondev-setname $@ > /dev/null
 
 clean:

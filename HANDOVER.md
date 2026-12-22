@@ -4,10 +4,18 @@ The 0.1.0 development tree provides startup configuration, CLI parsing,
 Development-only benchmark control, direct PLOT output, display geometry,
 vector font data with logical metrics, direct text output, highscore tables,
 an in-memory highscore file codec, MOS score persistence, timing, input,
-a highscore initials editor and ordered VDP transport.
+a highscore initials editor, ordered VDP transport and resident lists.
 Game integration is pending.
 Read [DESIGN.md](DESIGN.md) for constraints and [ROADMAP.md](ROADMAP.md)
-for the proposed sequence. Next: optional resident VDP paths (20).
+for the proposed sequence. Next: resident text and score layouts (21).
+
+[Resident lists](docs/resident.md): plan disjoint banks, fill in ascending
+order on the hidden mode 129 page and clear after the literal probes.
+Only a complete bank with successful GP is callable. Both CALL and
+MOVE/CALL invalidate the writer's pen. Release views before sources by
+releasing the whole bank, also after partial setup. `res20` uses simulated
+buffers and real GP. Run `make residenttest` for the pending graphical
+check of pixel colour, swaps, repeated calls, trails and Esc cleanup.
 
 [VDP transport](docs/vdp.md): one stream owner, one pending GP. Send
 1…65,535 bytes directly, then reuse the CPU buffer. Drain before external

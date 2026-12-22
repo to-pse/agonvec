@@ -5,6 +5,9 @@
 #include <agonvec/vdp.h>
 #include <agonvec/mos_clock.h>
 #include <agon/mos.h>
+#ifdef AGONVEC_RESIDENT
+#include "vdp_internal.h"
+#endif
 
 const uint8_t av_vdp_swap[3] = {23, 0, 0xc3};
 
@@ -81,6 +84,23 @@ bool av_vdp_pixel(av_vdp *vdp, bool flush)
                               vdp_pflag_point, start);
     return vdp->status == AV_VDP_OK;
 }
+
+#ifdef AGONVEC_RESIDENT
+bool av_vdp_cursor(av_vdp *vdp, uint8_t *x, uint8_t *y)
+{
+    static const uint8_t query[] = {23, 0, 0x82};
+    if (!av_vdp_drain(vdp)) return false;
+    sys_vars->vdp_pflags &= ~vdp_pflag_cursor;
+    av_tick start = av_mos_now();
+    mos_puts((const char *)query, sizeof query, 0);
+    vdp->status = wait_change(&sys_vars->vdp_pflags, vdp_pflag_cursor, 0,
+                              vdp_pflag_cursor, start);
+    if (vdp->status != AV_VDP_OK) return false;
+    *x = sys_vars->cursorX;
+    *y = sys_vars->cursorY;
+    return true;
+}
+#endif
 
 bool av_vdp_enter(av_vdp *vdp)
 {

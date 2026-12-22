@@ -2,26 +2,15 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * PLOT encoding and pen continuation adapted from AGONOIDS src/main.c
  * and AGONZONE src/plot.inc. */
-#include <agonvec/plot.h>
+#include "plot_internal.h"
 #include <limits.h>
 
 _Static_assert(INT_MAX >= 2 * (long)INT16_MAX - INT16_MIN, "PLOT needs wider coordinate sums");
 
-static inline uint8_t *pack(uint8_t *p, uint8_t mode, int x, int y)
-{
-    *p++ = 25;
-    *p++ = mode;
-    *p++ = (uint8_t)x;
-    *p++ = (uint16_t)x >> 8;
-    *p++ = (uint8_t)y;
-    *p++ = (uint16_t)y >> 8;
-    return p;
-}
-
 bool av_plot_absolute(av_plot_writer *w, av_plot_op op, int x, int y)
 {
     if ((size_t)(w->end - w->next) < 6) return false;
-    w->next = pack(w->next, 4 + op, x, y);
+    w->next = av_plot_pack(w->next, 4 + op, x, y);
     w->x = x;
     w->y = y;
     w->known = true;
@@ -31,7 +20,7 @@ bool av_plot_absolute(av_plot_writer *w, av_plot_op op, int x, int y)
 bool av_plot_relative(av_plot_writer *w, av_plot_op op, int dx, int dy)
 {
     if ((size_t)(w->end - w->next) < 6) return false;
-    w->next = pack(w->next, op, dx, dy);
+    w->next = av_plot_pack(w->next, op, dx, dy);
     if (w->known) {
         int x = w->x + dx, y = w->y + dy;
         /* Never infer a wrapped position when the cursor leaves PLOT range. */
@@ -60,8 +49,8 @@ bool av_plot_line(av_plot_writer *w, int ax, int ay, int bx, int by,
     }
     uint8_t *p = w->next;
     if ((size_t)(w->end - p) < (move ? 12 : 6)) return false;
-    if (move) p = pack(p, 4, ax, ay);
-    w->next = pack(p, 5, bx, by);
+    if (move) p = av_plot_pack(p, 4, ax, ay);
+    w->next = av_plot_pack(p, 5, bx, by);
     w->x = bx;
     w->y = by;
     w->known = true;
