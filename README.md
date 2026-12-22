@@ -9,8 +9,9 @@ Development builds can select [benchmark profiles](docs/benchmark.md)
 to resolve run parameters before startup.
 
 Run `make test` for native tests or `make adl` for the eZ80 build.
-See [BUILD.md](BUILD.md) for requirements and integration, and
-[architecture](docs/architecture.md) for the design.
+See [BUILD.md](BUILD.md) for requirements and integration,
+[DESIGN.md](DESIGN.md) for architecture and [ROADMAP.md](ROADMAP.md)
+for proposed work.
 
 Copyright (C) 2026 agonvec contributors. Licensed under the GNU General Public
 License, version 3 or (at your option) any later version

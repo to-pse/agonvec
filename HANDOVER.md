@@ -1,5 +1,10 @@
 # Development handover
 
+The 0.1.0 development tree provides startup configuration, CLI parsing
+and Development-only benchmark control. Game integration is pending.
+Read [DESIGN.md](DESIGN.md) for constraints and [ROADMAP.md](ROADMAP.md)
+for the proposed sequence, starting with bounded direct PLOT output.
+
 Development builds may select `benchmark` for [profiles and fixed-step runs](docs/benchmark.md).
 The consumer owns the profiles. Parse, resolve the request, then pass a
 non-null config profile for reference runs. For step-based profiles, include
