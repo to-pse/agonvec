@@ -123,13 +123,7 @@ bool append(av_plot_writer *w, const av_resident *bank, unsigned id,
         (size_t)(w->end - w->next) < (move ? 12u : 6u)) return false;
     uint8_t *p = w->next;
     if (move) p = av_plot_pack(p, 4, x, y);
-    *p++ = 23;
-    *p++ = 0;
-    *p++ = 0xa0;
-    *p++ = id;
-    *p++ = id >> 8;
-    *p++ = 1;
-    w->next = p;
+    w->next = av_plot_pack_call(p, id);
     av_plot_invalidate(w);
     return true;
 }

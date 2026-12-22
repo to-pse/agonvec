@@ -73,32 +73,62 @@ bool av_text_resident_init_exclusive(av_text_field *field, av_vdp *vdp, unsigned
     return init(field, vdp, first, display, height, count, true);
 }
 
+/* Inclusive PLOT endpoints of a cell or a whole row, extent < 65536. */
+static inline bool axis_fits(int origin, unsigned extent)
+{
+    return (unsigned)(origin - INT16_MIN) < (UINT16_MAX + 1u) - extent;
+}
+
 av_text_result av_text_resident_write(av_plot_writer *w, const av_text_field *field,
                                       const av_text_layout *layout, const char *text, size_t length)
 {
     const av_text_size *size = &field->size;
     const av_resident *bank = &field->bank;
-    av_font_extent extent;
-    if (bank->status != AV_RESIDENT_READY || !av_font_measure(&size->metrics, length, &extent))
-        return AV_TEXT_RANGE;
-    int dx = layout->dx + av_font_offset(extent.width, layout->horizontal);
-    int y = av_display_y(layout->y, av_font_offset(extent.height, layout->vertical));
-    av_plot_writer out = *w;
-    for (; length; --length, dx += size->metrics.advance) {
+    if (bank->status != AV_RESIDENT_READY || length > AV_FONT_MAX_LENGTH) return AV_TEXT_RANGE;
+    if (!length) return AV_TEXT_OK;
+
+    uint8_t advance = size->metrics.advance;
+    /* At most 254 * 62. The same span gives both the nonempty text
+     * extent for alignment and the last logical cell origin. */
+    unsigned span = av_font_cell_x(&size->metrics, length - 1);
+    int dx = layout->dx + av_font_offset(span + size->metrics.width, layout->horizontal);
+    int y = av_display_y(layout->y, av_font_offset(size->metrics.height, layout->vertical));
+    /* A bad row rejects the first visible cell, never a skipped one. */
+    uint8_t limit = axis_fits(y, size->metrics.height) ? bank->count : 0;
+    int origin = layout->x;
+    /* With unit X scale the first and last cells bound every offset and
+     * endpoint. Outside that proof, check only the cells actually drawn. */
+    bool linear = !size->display.wide && axis_fits(dx, span) &&
+                  axis_fits(origin + dx, span + size->x[AV_FONT_GRID_WIDTH]);
+    unsigned base = bank->first;
+    uint8_t *p = w->next;
+    for (uint8_t left = length; left; --left, dx += advance) {
         char c = *text++;
-        if (c == ' ' || (layout->policy == AV_TEXT_SKIP_EXTRA && (c == ',' || c == ';')))
-            continue;
+        if (c == ' ') continue;
         uint8_t index = (uint8_t)(c - '!');
         uint8_t slot = index < sizeof slots ? slots[index] : 0;
         if (!slot) {
             if (layout->policy != AV_TEXT_QUESTION) continue;
             slot = slots['?'-'!'];
         }
-        if (slot > bank->count || (unsigned)(dx - INT16_MIN) > UINT16_MAX) return AV_TEXT_RANGE;
-        int x = av_display_x(&size->display, layout->x, dx);
-        if (!av_text_fits(size, x, y)) return AV_TEXT_RANGE;
-        if (!av_resident_at(&out, bank, bank->first + slot - 1, x, y)) return AV_TEXT_FULL;
+        if (slot > AV_TEXT_CORE && layout->policy == AV_TEXT_SKIP_EXTRA) continue;
+        /* Slots are one-based. READY and slot <= count prove ID membership. */
+        if (slot > limit) return AV_TEXT_RANGE;
+        int x;
+        if (linear) x = origin + dx;
+        else {
+            if ((unsigned)(dx - INT16_MIN) > UINT16_MAX) return AV_TEXT_RANGE;
+            x = av_display_x(&size->display, origin, dx);
+            if (!axis_fits(x, size->x[AV_FONT_GRID_WIDTH])) return AV_TEXT_RANGE;
+        }
+        if ((size_t)(w->end - p) < 12) return AV_TEXT_FULL;
+        p = av_plot_pack(p, 4, x, y);
+        p = av_plot_pack_call(p, base + slot - 1);
     }
-    *w = out;
+    /* Only the cursor and pen validity change, and only on commit. */
+    if (p != w->next) {
+        w->next = p;
+        av_plot_invalidate(w);
+    }
     return AV_TEXT_OK;
 }

@@ -16,4 +16,16 @@ static inline uint8_t *av_plot_pack(uint8_t *p, uint8_t mode, int x, int y)
     return p;
 }
 
+/* Caller has checked ownership, ID and capacity for the whole group. */
+static inline uint8_t *av_plot_pack_call(uint8_t *p, unsigned id)
+{
+    *p++ = 23;
+    *p++ = 0;
+    *p++ = 0xa0;
+    *p++ = id;
+    *p++ = id >> 8;
+    *p++ = 1;
+    return p;
+}
+
 #endif

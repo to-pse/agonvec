@@ -146,6 +146,53 @@ static bool equivalent(const av_plot_writer *a, const av_plot_writer *b)
     return q == a->next && a->known && x == a->x && y == a->y;
 }
 
+/* A height-12 CORE bank. Only visible cells consume range and capacity. */
+static const char *writer_edges(const av_text_field *f)
+{
+    av_text_layout l = {0, INT16_MAX, 0, AV_ANCHOR_START, AV_ANCHOR_START, AV_TEXT_SKIP_EXTRA};
+    av_plot_writer w;
+    av_plot_init(&w, other, 6 + 23);
+    other[29] = 0x5a;
+    CHECK(av_plot_absolute(&w, AV_PLOT_MOVE, -5, 6) &&
+          av_text_field_write(&w, f, &l, " ,;#", 4) == AV_TEXT_OK &&
+          av_text_field_write(&w, f, &l, " A", 2) == AV_TEXT_RANGE &&
+          av_plot_size(&w) == 6 && w.known && w.x == -5 && w.y == 6, "skipped row");
+
+    l.y = INT16_MAX - 12;
+    l.policy = AV_TEXT_QUESTION;
+    CHECK(av_text_field_write(&w, f, &l, "12;", 3) == AV_TEXT_FULL &&
+          av_text_field_write(&w, f, &l, "1;", 2) == AV_TEXT_RANGE &&
+          av_plot_size(&w) == 6 && w.known && w.x == -5 && w.y == 6 &&
+          other[29] == 0x5a, "first error and rollback");
+
+    l.dx = INT16_MAX;
+    l.x = -100;
+    CHECK(av_text_field_write(&w, f, &l, "12", 2) == AV_TEXT_RANGE &&
+          av_plot_size(&w) == 6 && w.known &&
+          av_text_field_write(&w, f, &l, "1 ", 2) == AV_TEXT_OK &&
+          av_plot_size(&w) == 18 && !w.known, "last logical origin");
+
+    av_plot_init(&w, other, 12);
+    l.x = INT16_MAX - f->size.x[AV_FONT_GRID_WIDTH];
+    l.dx = 0;
+    CHECK(av_text_field_write(&w, f, &l, "12", 2) == AV_TEXT_RANGE && !av_plot_size(&w) &&
+          av_text_field_write(&w, f, &l, "1 ", 2) == AV_TEXT_OK &&
+          av_plot_size(&w) == 12 && word(other + 2) == (unsigned)l.x, "last raster endpoint");
+    av_plot_reset(&w);
+    l.x = INT16_MIN;
+    l.dx = -12;
+    CHECK(av_text_field_write(&w, f, &l, " 1", 2) == AV_TEXT_OK &&
+          word(other + 2) == (uint16_t)INT16_MIN, "skipped left cell");
+
+    av_plot_init(&w, other, 12 * AV_FONT_MAX_LENGTH);
+    memset(direct, '0', AV_FONT_MAX_LENGTH);
+    l.x = l.dx = 0;
+    CHECK(av_text_field_write(&w, f, &l, (const char *)direct, AV_FONT_MAX_LENGTH) == AV_TEXT_OK &&
+          w.next == w.end && word(w.next - 10) ==
+          (unsigned)av_display_x(&f->size.display, 0, 254 * 12), "full length");
+    return NULL;
+}
+
 static const char *glyphs(av_vdp *v, const av_display *display)
 {
     static const char sample[] = "0123456789 ABCDEFGHIJKLMNOPQRSTUVWXYZ.-!?*/:^&,;\0#";
@@ -175,6 +222,8 @@ static const char *glyphs(av_vdp *v, const av_display *display)
               polls == before + 2 && !bad, "batch");
     }
     CHECK(av_text_resident_init(&f, v, BASE, display, 12, AV_TEXT_CORE), "core");
+    const char *error = writer_edges(&f);
+    if (error) return error;
     av_plot_init(&b, other, 30);
     CHECK(av_plot_absolute(&b, AV_PLOT_MOVE, -1, 2) &&
           av_text_field_write(&b, &f, &l, ",; #", 4) == AV_TEXT_OK &&
