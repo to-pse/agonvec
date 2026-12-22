@@ -4,7 +4,8 @@ Select `scorestore` and include
 [`<agonvec/scorestore.h>`](../include/agonvec/scorestore.h). This adds
 [`scorecodec`](scorecodec.md), [`scores`](scores.md) and `decimal`. Use
 the selection's `AGONVEC_CPPFLAGS` for all sources. The store requires
-the MOS 3 FatFS calls in agondev 0.23. It has no graphics or input dependency.
+the MOS 3 FatFS calls in agondev 0.23. AGONRUNTIME-ADDON 0.1.4 provides
+all eight wrappers. The store has no graphics or input dependency.
 
 ## Example: ten places
 
@@ -111,9 +112,11 @@ B alone. No failure cleanup removes T. A subsequent load always uses the
 same P, B, T priority; even a complete T alone does not prove a successful
 save. A valid fallback can become the regular primary on the next save.
 
-Legacy files migrate only on a regular save. A valid historical P becomes
-B on that rotation. Later saves may replace this backup. Older game
-versions may not understand the new primary.
+Legacy files migrate only on a regular save. For AGONOIDS, both loading
+and pre-save inspection accept [LF, CRLF or mixed line endings](scorecodec.md#legacy-input-and-migration).
+A valid historical P becomes B byte for byte on that rotation. Later
+saves may replace this backup. Older game versions may not understand
+the new primary.
 
 ## Results
 
@@ -144,14 +147,15 @@ failed installation.
 ## Cost and limits
 
 ADL `-Oz`, agondev 0.23: `scorestore.o` has 1,549 bytes of code, 6 bytes
-of constants and no mutable static data. The measured SDK link adds 1,911
-bytes over `scorecodec` alone, including codec inspection and FatFS wrappers.
+of constants and no mutable static data. Store inspection adds 227 bytes
+to the codec. The eight direct FatFS wrappers total 133 bytes if none
+are already linked.
 For ten places the table, configuration and 188-byte buffer total 281 bytes,
 excluding strings and stack. Verification uses one 36-byte `FIL` and a
 32-byte comparison block inside the 85-byte stage frame. The save frame
 adds 24 bytes, plus call overhead and MOS stack use.
 
-The emulator checks exercise MOS 3.0.2 with HostFS. The store checks
+The emulator checks exercise MOS 3.0.2 with HostFS and FAT16 images. The store checks
 reported counts, status and visible file contents. A failed close is
 reported; the library cannot guarantee what the filesystem retained.
 Read-back does not prove physical media durability. Neither a rename nor

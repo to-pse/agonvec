@@ -256,6 +256,81 @@ static void combinations(void)
     CHECK(av_scorestore_save(&store, &table) == AV_SCORESTORE_OK && matches(P, HEADER "0\nEND\n"));
 }
 
+/* Synthetic counterparts of the two full files and one short file. */
+#define OIDS_TOP(eol, third) "AGONOIDS-HIGHSCORES-1" eol \
+    "AX0,10000" eol "BX1,9000" eol third eol "DX3,7000" eol "EX4,6000" eol \
+    "FX5,5000" eol "GX6,4000" eol "HX7,3000" eol "IX8,2000" eol "JX9,1000" eol
+#define OIDS_SHORT(eol) "AGONOIDS-HIGHSCORES-1" eol "BAK,1200" eol
+
+static void agonoids(void)
+{
+    static const char primary[] = OIDS_TOP("\r\n", "CX2,8000");
+    static const char backup[] = OIDS_TOP("\r\n", "OLD,7500");
+    static const char single[] = OIDS_SHORT("\r\n");
+    static const char *const files[] = {
+        primary, backup, single, OIDS_TOP("\n", "CX2,8000"), OIDS_TOP("\n", "OLD,7500"), OIDS_SHORT("\n")
+    };
+    static const char next[] = "AGONVEC-HIGHSCORES-1\nAGONOIDS\n10\n"
+        "AX0,10000\nBX1,9000\nNEW,8500\nCX2,8000\nDX3,7000\nEX4,6000\n"
+        "FX5,5000\nGX6,4000\nHX7,3000\nIX8,2000\nEND\n";
+    static const char last[] = "AGONVEC-HIGHSCORES-1\nAGONOIDS\n10\n"
+        "AX0,10000\nBX1,9000\nNEW,8500\nTIE,8500\nCX2,8000\nDX3,7000\nEX4,6000\n"
+        "FX5,5000\nGX6,4000\nHX7,3000\nEND\n";
+    av_scorestore s = store;
+    s.game = "AGONOIDS";
+    av_score_entry rows[10];
+    av_scores t;
+    av_score_format kind;
+    CHECK(av_scores_init(&t, rows, 10));
+    for (unsigned i = 0; i < sizeof files / sizeof files[0]; ++i) {
+        for (unsigned j = P; j < FILES; ++j) {
+            reset(NULL, NULL, NULL);
+            put(j, files[i]);
+            CHECK(av_scorestore_load(&s, &t, &kind) == AV_SCORESTORE_PRIMARY + j);
+            CHECK(kind == AV_SCORE_FORMAT_AGONOIDS && !changes && matches(j, files[i]));
+            if (i % 3 == 2) CHECK(t.count == 1 && rows[0].score == 1200);
+            else CHECK(t.count == 10 && rows[2].score == (i % 3 ? 7500u : 8000u));
+        }
+    }
+
+    /* Misclassifying both as invalid used to allow replacement without
+     * protecting the primary. Check the first and second rotations separately. */
+    reset(primary, backup, NULL);
+    CHECK(av_scores_init(&t, rows, 10));
+    CHECK(av_scorestore_load(&s, &t, &kind) == AV_SCORESTORE_PRIMARY);
+    CHECK(kind == AV_SCORE_FORMAT_AGONOIDS && t.count == 10 && !changes);
+    for (unsigned i = 0; i < 10; ++i) {
+        const char name[] = {'A' + i, 'X', '0' + i};
+        CHECK(rows[i].score == 10000 - 1000*i && !memcmp(rows[i].initials, name, 3));
+    }
+    CHECK(av_scores_insert(&t, 8500, "NEW") == 2);
+    CHECK(av_scorestore_save(&s, &t) == AV_SCORESTORE_OK);
+    CHECK(matches(P, next) && matches(B, primary) && matches(T, NULL));
+    staged = false;
+    CHECK(av_scores_init(&t, rows, 10));
+    CHECK(av_scorestore_load(&s, &t, &kind) == AV_SCORESTORE_PRIMARY);
+    CHECK(kind == AV_SCORE_FORMAT_AGONVEC && t.count == 10);
+    CHECK(av_scores_insert(&t, 8500, "TIE") == 3);
+    CHECK(av_scorestore_save(&s, &t) == AV_SCORESTORE_OK);
+    CHECK(matches(P, last) && matches(B, next) && matches(T, NULL));
+
+    /* Recover from B (invalid or missing P), then from T alone. */
+    for (unsigned i = 0; i < 3; ++i) {
+        reset(i == 0 ? "bad" : NULL, i == 2 ? NULL : single, i == 2 ? single : NULL);
+        CHECK(av_scorestore_load(&s, &t, &kind) ==
+              (i == 2 ? AV_SCORESTORE_TEMPORARY : AV_SCORESTORE_BACKUP));
+        CHECK(!changes && kind == AV_SCORE_FORMAT_AGONOIDS && t.count == 1 && rows[0].score == 1200);
+        CHECK(av_scorestore_save(&s, &t) == AV_SCORESTORE_OK);
+        CHECK(matches(P, "AGONVEC-HIGHSCORES-1\nAGONOIDS\n1\nBAK,1200\nEND\n"));
+        CHECK(matches(B, single) && matches(T, NULL));
+    }
+    reset(primary, next, NULL);
+    fault = INSTALL;
+    CHECK(av_scorestore_load(&s, &t, NULL) == AV_SCORESTORE_PRIMARY);
+    CHECK(av_scorestore_save(&s, &t) == AV_SCORESTORE_RESTORED);
+    CHECK(triggered && matches(P, primary) && !opened && work[0] == '!' && work[189] == '!');
+}
+
 static void faults(void)
 {
     /* A short transfer that happens to end on END LF is still not EOF. */
@@ -390,6 +465,7 @@ static void bounds(void)
 int main(void)
 {
     combinations();
+    agonoids();
     faults();
     bounds();
     puts("scorestore: OK");

@@ -18,6 +18,11 @@ static const char *run(void)
     static const av_scorestore broken = STORE("b15", "AGONZONE", ".hi");
     static const av_scorestore missing = STORE("m15", "AGONZONE", ".hi");
     static const av_scorestore large = STORE("l15", "AGONZONE", ".hi");
+    static const av_scorestore full = STORE("full", "AGONOIDS", ".his");
+    static const av_scorestore pair = STORE("pair", "AGONOIDS", ".his");
+    static const av_scorestore recover = STORE("recover", "AGONOIDS", ".his");
+    static const av_scorestore sole = STORE("sole", "AGONOIDS", ".his");
+    static const av_scorestore mixed = STORE("mixed", "AGONOIDS", ".his");
     av_scores t;
     av_score_format format;
     work[0] = work[189] = '!';
@@ -48,14 +53,35 @@ static const char *run(void)
         av_scorestore_load(&large, &t, NULL) != AV_SCORESTORE_PRIMARY ||
         t.count != 10 || rows[9].score != UINT32_MAX ||
         av_scorestore_save(&large, &t) != AV_SCORESTORE_OK) return "full buffer";
+    /* Leave the maximum-size CRLF file untouched for the host to compare. */
+    if (av_scorestore_load(&full, &t, &format) != AV_SCORESTORE_PRIMARY ||
+        format != AV_SCORE_FORMAT_AGONOIDS || t.count != 10 || rows[9].score != UINT32_MAX)
+        return "CRLF load";
+    if (av_scorestore_load(&pair, &t, &format) != AV_SCORESTORE_PRIMARY ||
+        format != AV_SCORE_FORMAT_AGONOIDS || t.count != 2 || rows[0].score != 900 ||
+        av_scores_insert(&t, 800, "NEW") != 1 ||
+        av_scorestore_save(&pair, &t) != AV_SCORESTORE_OK) return "CRLF rotation";
+    if (av_scorestore_load(&recover, &t, NULL) != AV_SCORESTORE_BACKUP ||
+        t.count != 1 || rows[0].score != 500 ||
+        av_scorestore_save(&recover, &t) != AV_SCORESTORE_OK) return "CRLF backup";
+    if (av_scorestore_load(&sole, &t, NULL) != AV_SCORESTORE_TEMPORARY ||
+        t.count != 1 || rows[0].score != 500 ||
+        av_scorestore_save(&sole, &t) != AV_SCORESTORE_OK) return "CRLF temporary";
+    if (av_scorestore_load(&mixed, &t, &format) != AV_SCORESTORE_PRIMARY ||
+        format != AV_SCORE_FORMAT_AGONOIDS || t.count != 2 ||
+        av_scorestore_save(&mixed, &t) != AV_SCORESTORE_OK ||
+        av_scorestore_load(&mixed, &t, &format) != AV_SCORESTORE_PRIMARY ||
+        format != AV_SCORE_FORMAT_AGONVEC || t.count != 2 ||
+        av_scores_insert(&t, 700, "TIE") != 2 ||
+        av_scorestore_save(&mixed, &t) != AV_SCORESTORE_OK) return "second rotation";
     return work[0] == '!' && work[189] == '!' ? NULL : "guard";
 }
 
 int main(void)
 {
     const char *failure = run();
-    mos_putstring("store15: ");
-    mos_putstring(failure ? failure : "OK");
-    mos_putstring("\r\n");
+    mos_puts("store15: ", 0, 0);
+    mos_puts(failure ? failure : "OK", 0, 0);
+    mos_puts("\r\n", 0, 0);
     return failure != NULL;
 }

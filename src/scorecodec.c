@@ -8,7 +8,7 @@
 
 #define HEADER "AGONVEC-HIGHSCORES-1\n"
 #define ZONE "AGONZONE-HIGHSCORES-1\n"
-#define OIDS "AGONOIDS-HIGHSCORES-1\n"
+#define OIDS "AGONOIDS-HIGHSCORES-1"
 #define FOOTER "END\n"
 enum { HEADER_SIZE = sizeof HEADER - 1, LEGACY_SIZE = sizeof ZONE - 1,
        FOOTER_SIZE = sizeof FOOTER - 1, LEGACY_LIMIT = 10 };
@@ -25,23 +25,32 @@ static size_t game_length(const char *s, size_t available, char terminator)
     return 0;
 }
 
-static bool number(const char **at, const char *end, unsigned digits, uint32_t *value)
+/* Only legacy AGONOIDS permits CRLF, independently on each line. */
+static const char *after_eol(const char *p, const char *end, bool oids)
+{
+    if (oids && p != end && *p == '\r') ++p;
+    return p != end && *p == '\n' ? p + 1 : NULL;
+}
+
+static bool number(const char **at, const char *end, unsigned digits, uint32_t *value, bool oids)
 {
     const char *p = *at;
-    while (p != end && *p != '\n') {
+    while (p != end && *p != '\n' && *p != '\r') {
         if (!digits--) return false;
         ++p;
     }
-    if (p == end || !av_decimal_u32(*at, p - *at, 0, UINT32_MAX, value)) return false;
-    *at = p + 1;
+    const char *next = after_eol(p, end, oids);
+    if (!next || !av_decimal_u32(*at, p - *at, 0, UINT32_MAX, value)) return false;
+    *at = next;
     return true;
 }
 
 /* First validate the entire span. Only then replay the same immutable
  * fields into caller storage, keeping ties in their original order. */
 static av_scorecodec_result rows(av_scores *table, const char *start, const char *end,
-                                 uint8_t limit, bool counted)
+                                 uint8_t limit, av_score_format kind)
 {
+    bool counted = kind == AV_SCORE_FORMAT_AGONVEC;
     av_score_entry *dest = NULL;
     for (;;) {
         const char *p = start;
@@ -53,7 +62,8 @@ static av_scorecodec_result rows(av_scores *table, const char *start, const char
             const char *name = p;
             p += 4;
             uint32_t score;
-            if (!number(&p, end, 10, &score)) return AV_SCORECODEC_INVALID_DATA;
+            if (!number(&p, end, 10, &score, kind == AV_SCORE_FORMAT_AGONOIDS))
+                return AV_SCORECODEC_INVALID_DATA;
             if (dest) {
                 memcpy(dest->initials, name, 3);
                 dest->score = score;
@@ -106,16 +116,21 @@ av_scorecodec_result av_scorecodec_decode(av_scores *table, const char *game,
         if (stored != id || memcmp(p, game, id)) return AV_SCORECODEC_WRONG_GAME;
         p += id + 1;
         uint32_t count;
-        if (!number(&p, end, 3, &count)) return AV_SCORECODEC_INVALID_DATA;
+        if (!number(&p, end, 3, &count, false)) return AV_SCORECODEC_INVALID_DATA;
         if (count > limit) return AV_SCORECODEC_TOO_MANY;
         limit = (uint8_t)count;
     } else {
-        if (length < LEGACY_SIZE) return AV_SCORECODEC_UNKNOWN_FORMAT;
-        if (!memcmp(data, ZONE, LEGACY_SIZE)) kind = AV_SCORE_FORMAT_AGONZONE;
-        else if (!memcmp(data, OIDS, LEGACY_SIZE)) kind = AV_SCORE_FORMAT_AGONOIDS;
-        else return AV_SCORECODEC_UNKNOWN_FORMAT;
+        if (length >= LEGACY_SIZE && !memcmp(data, ZONE, LEGACY_SIZE)) {
+            kind = AV_SCORE_FORMAT_AGONZONE;
+            p += LEGACY_SIZE;
+        } else {
+            if (length < sizeof OIDS || memcmp(data, OIDS, sizeof OIDS - 1))
+                return AV_SCORECODEC_UNKNOWN_FORMAT;
+            p = after_eol(data + sizeof OIDS - 1, end, true);
+            if (!p) return AV_SCORECODEC_UNKNOWN_FORMAT;
+            kind = AV_SCORE_FORMAT_AGONOIDS;
+        }
         if (id != 8 || memcmp(data, game, 8)) return AV_SCORECODEC_WRONG_GAME;
-        p += LEGACY_SIZE;
         if (limit > LEGACY_LIMIT) limit = LEGACY_LIMIT;
     }
     if (kind != AV_SCORE_FORMAT_AGONOIDS) {
@@ -123,7 +138,7 @@ av_scorecodec_result av_scorecodec_decode(av_scores *table, const char *game,
         end -= FOOTER_SIZE;
         if (memcmp(end, FOOTER, FOOTER_SIZE)) return AV_SCORECODEC_INVALID_DATA;
     }
-    av_scorecodec_result result = rows(table, p, end, limit, kind == AV_SCORE_FORMAT_AGONVEC);
+    av_scorecodec_result result = rows(table, p, end, limit, kind);
     if (result == AV_SCORECODEC_OK && format) *format = kind;
     return result;
 }

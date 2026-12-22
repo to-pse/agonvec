@@ -1,5 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "../scorecodec_cases.h"
+#ifdef AGONVEC_SCORESTORE
+#include "../../src/scorecodec_internal.h"
+#endif
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -12,6 +15,22 @@
 #define NEW VEC_HEADER GAME "\n"
 #define PARTIAL "   ,4294967295\n .-,1\n!?*,1\n& A,1\n"
 #define LONG_ID "NEW_GAME-1234567"
+#define OIDS_CRLF "AGONOIDS-HIGHSCORES-1\r\n"
+
+/* Saving classifies copies without a destination. Require the exact same
+ * result as decoding, including the distinction between invalid and conflict. */
+static av_scorecodec_result decode(av_scores *t, const char *game, const char *input,
+                                   size_t size, av_score_format *format)
+{
+    av_scorecodec_result result = av_scorecodec_decode(t, game, input, size, format);
+#ifdef AGONVEC_SCORESTORE
+    av_score_format kind = AV_SCORE_FORMAT_AGONZONE;
+    CHECK(av_scorecodec_read(NULL, game, input, size, &kind, t->capacity) == result);
+    if (result == AV_SCORECODEC_OK) CHECK(kind == *format);
+    else CHECK(kind == AV_SCORE_FORMAT_AGONZONE);
+#endif
+    return result;
+}
 
 /* Preserve an existing table, unused slots, guards and the format result
  * even for failures discovered at the very last entry. */
@@ -25,7 +44,7 @@ static void reject(const char *game, const char *input, size_t length, uint8_t c
     CHECK(av_scores_insert(&t, 99, "OLD") == 0);
     memcpy(before, block, sizeof before);
     av_score_format kind = AV_SCORE_FORMAT_AGONOIDS;
-    av_scorecodec_result result = av_scorecodec_decode(&t, game, input, length, &kind);
+    av_scorecodec_result result = decode(&t, game, input, length, &kind);
     if (result != expected)
         fprintf(stderr, "length %zu: got %d, expected %d\n", length, result, expected);
     CHECK(result == expected && kind == AV_SCORE_FORMAT_AGONOIDS);
@@ -59,6 +78,14 @@ static void invalid(void)
         {SPAN(ZONE_HEADER)}, {SPAN(ZONE_HEADER "\nEND\n")}, {SPAN(ZONE_HEADER "END\n!")},
         {SPAN(ZONE_HEADER "ABC,1\nXYZ,2\nEND\n")}, {SPAN(ZONE_HEADER "AAA,0\nEND\n")},
         {SPAN(ZONE_HEADER "ABC,00000000001\nEND\n")}, {SPAN(ZONE_HEADER "ABC,4294967296\nEND\n")},
+        {SPAN(ZONE_HEADER "ABC,1\r\nEND\n")}, {SPAN(ZONE_HEADER "ABC,1\nEND\r\n")},
+        {SPAN(OIDS_CRLF "ABC,1\r")}, {SPAN(OIDS_CRLF "ABC,1\r\r\n")},
+        {SPAN(OIDS_CRLF "AB\r,1\n")}, {SPAN(OIDS_HEADER "ABC,1\r2\n")},
+        {SPAN(OIDS_HEADER "ABC,\r\n")}, {SPAN(OIDS_CRLF "ABC,0\r\n")},
+        {SPAN(OIDS_CRLF "ABC,+1\r\n")}, {SPAN(OIDS_CRLF "ABC,1 \r\n")},
+        {SPAN(OIDS_CRLF "ABC,4294967296\r\n")}, {SPAN(OIDS_CRLF "ABC,00000000001\r\n")},
+        {SPAN(OIDS_CRLF "ABC,8\r\nABa,7\r\n")}, {SPAN(OIDS_CRLF "ABC,8\nDEF,9\r\n")},
+        {SPAN(OIDS_HEADER "ABC,1\r\nDEF,1")}, {SPAN(OIDS_CRLF "ABC,1\r\n\r\n")},
         {SPAN(OIDS_HEADER "END\n")}, {SPAN(OIDS_HEADER "\n")}, {SPAN(OIDS_HEADER "AAA,1")},
         {SPAN(OIDS_HEADER "AA/,1\n")}, {SPAN(OIDS_HEADER "ABC,1\nXYZ,2\n")},
         {SPAN(OIDS_HEADER "ABC,4294967296\n")}, {SPAN(OIDS_HEADER "ABC,00000000001\n")}
@@ -70,7 +97,12 @@ static void invalid(void)
     reject(GAME, SPAN("UNKNOWN\n"), 10, AV_SCORECODEC_UNKNOWN_FORMAT);
     reject(GAME, SPAN("AGONVEC-HIGHSCORES-10\n" GAME "\n0\nEND\n"), 10, AV_SCORECODEC_UNKNOWN_FORMAT);
     reject(GAME, SPAN("AGONZONE-HIGHSCORES-2\nEND\n"), 10, AV_SCORECODEC_UNKNOWN_FORMAT);
-    reject("AGONOIDS", SPAN("AGONOIDS-HIGHSCORES-1\r\n"), 10, AV_SCORECODEC_UNKNOWN_FORMAT);
+    reject("AGONOIDS", SPAN("AGONOIDS-HIGHSCORES-1\r"), 10, AV_SCORECODEC_UNKNOWN_FORMAT);
+    reject("AGONOIDS", SPAN("AGONOIDS-HIGHSCORES-1\r\r\n"), 10, AV_SCORECODEC_UNKNOWN_FORMAT);
+    reject(GAME, SPAN("AGONZONE-HIGHSCORES-1\r\nEND\n"), 10, AV_SCORECODEC_UNKNOWN_FORMAT);
+    reject("AGONOIDS", SPAN(VEC_HEADER "AGONOIDS\n1\nAAA,1\r\nEND\n"), 10,
+           AV_SCORECODEC_INVALID_DATA);
+    reject(GAME, SPAN(OIDS_CRLF), 10, AV_SCORECODEC_WRONG_GAME);
     reject("AGONOIDS", SPAN(ZONE_HEADER "END\n"), 10, AV_SCORECODEC_WRONG_GAME);
     reject(GAME, SPAN(OIDS_HEADER), 10, AV_SCORECODEC_WRONG_GAME);
     reject(GAME "2", SPAN(TOP_TEN), 10, AV_SCORECODEC_WRONG_GAME);
@@ -133,11 +165,11 @@ static void cuts(const char *game, const char *input, size_t length, av_score_fo
             av_scores t;
             av_score_format format;
             CHECK(av_scores_init(&t, entries, 10));
-            CHECK(av_scorecodec_decode(&t, game, block + 1, n, &format) == AV_SCORECODEC_OK);
+            CHECK(decode(&t, game, block + 1, n, &format) == AV_SCORECODEC_OK);
             CHECK(format == kind && av_scores_valid(&t));
             CHECK(t.count == (kind == AV_SCORE_FORMAT_AGONOIDS ? complete : 10));
         } else {
-            size_t header = kind == AV_SCORE_FORMAT_AGONVEC ? sizeof VEC_HEADER - 1 : sizeof OIDS_HEADER - 1;
+            size_t header = strchr(input, '\n') + 1 - input;
             reject(game, block + 1, n, 10, n < header ? AV_SCORECODEC_UNKNOWN_FORMAT
                                                      : AV_SCORECODEC_INVALID_DATA);
         }
@@ -157,7 +189,7 @@ static void roundtrip(const char *game, const char *input, size_t length, av_sco
     memset(rows, 0x55, sizeof rows);
     CHECK(av_scores_init(&a, rows + 1, capacity) && av_scores_init(&b, other, capacity));
     CHECK(av_scores_insert(&a, 42, "OLD") == 0);
-    CHECK(av_scorecodec_decode(&a, game, input, length, &format) == AV_SCORECODEC_OK);
+    CHECK(decode(&a, game, input, length, &format) == AV_SCORECODEC_OK);
     CHECK(format == kind && av_scores_valid(&a));
     CHECK(size <= AV_SCORECODEC_BUFFER_SIZE(capacity));
     for (size_t n = 0; n <= size; ++n) {
@@ -176,6 +208,39 @@ static void roundtrip(const char *game, const char *input, size_t length, av_sco
         CHECK(((unsigned char *)rows)[i] == 0x55);
         CHECK(((unsigned char *)&rows[capacity + 1])[i] == 0x55);
     }
+}
+
+static void legacy_endings(void)
+{
+    roundtrip("AGONOIDS", SPAN(OIDS_CRLF), AV_SCORE_FORMAT_AGONOIDS,
+              SPAN(VEC_HEADER "AGONOIDS\n0\nEND\n"), 10);
+    roundtrip("AGONOIDS", SPAN(OIDS_CRLF " A ,0000000042\n!&?,1\r\n"), AV_SCORE_FORMAT_AGONOIDS,
+              SPAN(VEC_HEADER "AGONOIDS\n2\n A ,42\n!&?,1\nEND\n"), 10);
+
+    /* Every combination of the eleven terminators, with ten-digit scores. */
+    char text[184];
+    for (unsigned mask = 0; mask < 2048; ++mask) {
+        strcpy(text, mask & 1 ? OIDS_CRLF : OIDS_HEADER);
+        size_t n = strlen(text);
+        for (unsigned i = 0; i < 10; ++i) {
+            int len = snprintf(text + n, sizeof text - n, "AB%u,4294967295%s", i,
+                               (mask & (2u << i)) ? "\r\n" : "\n");
+            CHECK(len == 15 || len == 16);
+            n += len;
+        }
+        av_score_entry rows[10];
+        av_scores t;
+        av_score_format kind;
+        CHECK(av_scores_init(&t, rows, 10));
+        CHECK(decode(&t, "AGONOIDS", text, n, &kind) == AV_SCORECODEC_OK);
+        CHECK(kind == AV_SCORE_FORMAT_AGONOIDS && t.count == 10);
+        for (unsigned i = 0; i < 10; ++i)
+            CHECK(rows[i].score == UINT32_MAX && !memcmp(rows[i].initials, "AB", 2) &&
+                  rows[i].initials[2] == '0' + i);
+    }
+    CHECK(strlen(text) == 183);
+    cuts("AGONOIDS", text, 183, AV_SCORE_FORMAT_AGONOIDS);
+    reject("AGONOIDS", text, 183, 9, AV_SCORECODEC_TOO_MANY);
 }
 
 static void maximum(void)
@@ -207,6 +272,7 @@ int main(void)
         return 1;
     }
     invalid();
+    legacy_endings();
     arguments();
     cuts(GAME, SPAN(TOP_TEN), AV_SCORE_FORMAT_AGONVEC);
     cuts(GAME, SPAN(ZONE_HEADER TEN_ROWS "END\n"), AV_SCORE_FORMAT_AGONZONE);

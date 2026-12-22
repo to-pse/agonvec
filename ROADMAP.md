@@ -6,7 +6,7 @@ candidate. Prefer a tested game-local path when sharing would cost more.
 
 ## What exists
 
-The 0.1.1 development tree builds selected sources with agondev 0.23.
+The 0.1.2 development tree builds selected sources with agondev 0.23.
 Neither game has migrated. Z = AGONZONE (perspective 3D), A = AGONOIDS
 (wrapped 2D), S = a **prospective** side-scrolling vector game. Every S
 entry is a hypothesis.
@@ -26,8 +26,8 @@ entry is a hypothesis.
 | [`font`](docs/font.md) | Character, height and length → strokes, metrics and aligned origins; inline display anchors only | Z/A/S, setup and drawing, both builds | 240 B code plus inline operations; 426 B constants; 3 B per size |
 | [`text`](docs/text.md) | Prepared size and glyph or byte span → direct PLOT list; adds `display`, `font`, `plot` | Z/A/S, setup and drawing, both builds | 1,155 B code; 16 B per prepared size |
 | [`scores`](docs/scores.md) | Caller storage, initials and score → rank or stable insertion; independent | Z/A/S, score handling, both builds | 624 B code; 5 B per table plus 7 B per place |
-| [`scorecodec`](docs/scorecodec.md) | Game ID and byte span ↔ table; adds `scores`, `decimal` | Z/A/S, load and save, both builds | 1,850 B code + 73 B constants; caller buffer |
-| [`scorestore`](docs/scorestore.md) | Paths, game ID, table and work span → load source or save status; adds `scorecodec`, uses MOS 3 FatFS | Z/A/S, load and save, both builds | 1,549 B code + 6 B constants; 1,911 B linked increase over codec alone |
+| [`scorecodec`](docs/scorecodec.md) | Game ID and byte span ↔ table; adds `scores`, `decimal` | Z/A/S, load and save, both builds | 2,038 B code + 72 B constants; caller buffer |
+| [`scorestore`](docs/scorestore.md) | Paths, game ID, table and work span → load source or save status; adds `scorecodec`, uses MOS 3 FatFS | Z/A/S, load and save, both builds | 1,549 B code + 6 B constants; 227 B codec inspection plus FatFS wrappers |
 | [`clock`](docs/clock.md) | Explicit ticks → bounded fixed steps and phase; independent. Header-only intervals and optional MOS sample | Z/A/S, each sample, both builds | 310 B code; 8 B state |
 | [`stats`](docs/clock.md#optional-statistics) | Explicit samples and events → elapsed-window frame and step rates; independent | Z/A/S as needed, both builds | 380 B code; 11 B state and 14 B output |
 | [`input`](docs/input.md) | Keyboard map and port word → three masks; inline merge, edges, gate and repeat | Z/A/S, each sample, both builds | 108 B ADL sampler; 3 B sample, 3 B per edge state |

@@ -75,12 +75,18 @@ can go undetected. There is no checksum.
 | Detected format | Exact grammar | Required game |
 |---|---|---|
 | `AV_SCORE_FORMAT_AGONZONE` | `"AGONZONE-HIGHSCORES-1" LF row{0,10} "END" LF EOF` | `AGONZONE` |
-| `AV_SCORE_FORMAT_AGONOIDS` | `"AGONOIDS-HIGHSCORES-1" LF row{0,10} EOF` | `AGONOIDS` |
+| `AV_SCORE_FORMAT_AGONOIDS` | `"AGONOIDS-HIGHSCORES-1" EOL oids_row{0,10} EOF` | `AGONOIDS` |
 | `AV_SCORE_FORMAT_AGONVEC` | `file` above | Stored ID |
 
-Both legacy writers used the same `row` syntax, including the final LF.
-Both allow empty tables. Only the AGONOIDS header alone is a complete
-empty file. A cut just after that header or any full AGONOIDS row is
+For **legacy AGONOIDS only**, `EOL` is LF (`0A`) or CRLF (`0D 0A`),
+and `oids_row` is `initial{3} "," score EOL`. Each line, including the
+header and last row, chooses its ending independently. Mixed files are
+valid. A lone CR, a CR inside a field or a missing final LF is invalid.
+The same rules apply when the store checks a copy before rotation.
+Legacy AGONZONE and version 1 (including game ID `AGONOIDS`) remain LF-only.
+
+Both legacy formats allow empty tables. The AGONOIDS header with its
+line ending is sufficient. A cut just after it or any full AGONOIDS row is
 indistinguishable from a shorter valid file. An incomplete final row fails.
 The codec accepts the widths produced by the old writers; it does not
 reproduce the old AGONOIDS `strtoul` reader's tolerance for longer fields.
@@ -122,7 +128,7 @@ Both return `av_scorecodec_result`:
 
 ## Sizing
 
-With `g` game bytes, `n` rows and `d` count digits, the maximum size is
+For version 1 with `g` game bytes, `n` rows and `d` count digits, the maximum size is
 `21 + (g + 1) + (d + 1) + 15*n + 4` bytes. For output, use the number
 of decimal digits in `n`; for input, allow three. A row is 6…15 bytes.
 
@@ -133,13 +139,15 @@ of decimal digits in `n`; for input, allow three. A row is 6…15 bytes.
 | 255 | 3863 | 3863 | 3871 | 3871 |
 
 `AV_SCORECODEC_BUFFER_SIZE(capacity)` gives the last column for any
-capacity 1…255. This also covers both legacy formats (at most 176 bytes
-for AGONZONE and 172 for AGONOIDS at ten places). The caller must pass the
+capacity 1…255. This also covers both legacy formats at ten places:
+176 bytes for AGONZONE, 172 for AGONOIDS with LF or 183 with CRLF
+(23-byte header and ten 16-byte rows). Both fit the 188-byte buffer for
+an eight-byte ID and ten places. The caller must pass the
 complete file, checking separately for excess bytes. A buffer can be reused
 between calls.
 
-On agondev 0.23 ADL `-Oz`, the codec uses 1,850 bytes of code, 73 bytes of
-constants and no mutable static data. A ten-place table needs 75 bytes.
-There is no second table or file copy. Local frames are 43 bytes for decode
-and 12 for encode, plus callees and call overhead. The writer reverses
-digits within the output span.
+On agondev 0.23 ADL `-Oz`, the codec uses 2,038 bytes of code (2,265 with
+store inspection), 72 bytes of constants and no mutable static data.
+A ten-place table needs 75 bytes. There is no second table or file copy.
+Local frames are 46 bytes for the reader and 12 for encode, plus callees
+and call overhead. The writer reverses digits within the output span.

@@ -18,7 +18,8 @@ make AGONVEC_MODULES="font display plot" test adl  # also check cell positioning
 make AGONVEC_MODULES=text test adl              # direct vector text and text12.bin
 make AGONVEC_MODULES=scores test adl            # in-memory ranking and scores13.bin
 make AGONVEC_MODULES=scorecodec test adl        # file formats and codec14.bin
-make AGONVEC_MODULES=scorestore test adl        # injected host I/O and store15.bin
+make AGONVEC_MODULES=scorestore test            # codec inspection and injected host I/O
+make -f tests/adl/store.mk                     # isolated store15.bin, AGONRUNTIME-ADDON 0.1.4
 make AGONVEC_MODULES=csv test adl               # injected host I/O, csv25 and csvfull (see below)
 make AGONVEC_MODULES=clock test adl             # fixed simulation steps
 make AGONVEC_MODULES=stats test adl             # independent frame and step rates
@@ -88,7 +89,7 @@ python3 -B tests/adl/check_scores.py build/adl/release/scores/scores13.bin \
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 python3 -B tests/adl/check_scorecodec.py build/adl/release/decimal-scorecodec-scores/codec14.bin \
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
-python3 -B tests/adl/check_scorestore.py build/adl/release/decimal-scorecodec-scores-scorestore/store15.bin \
+python3 -B tests/adl/check_scorestore.py build/adl/store-links/store15.bin --image \
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 python3 -B tests/adl/check_clock.py build/adl/release/clock-stats/clock16.bin \
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
@@ -119,8 +120,12 @@ selected it also checks the exact command bytes for a square in each aspect.
 `scores13` checks top-ten order, ties, 32-bit boundaries and storage guards.
 `codec14` imports both legacy formats and checks exact version 1 bytes,
 round trips and rejection paths in memory.
-Run `store15` only through its checker on the disposable SD directory.
-It changes test files through MOS and the host verifies the final bytes.
+Build `store15` with `tests/adl/store.mk` for an isolated link against
+AGONRUNTIME-ADDON 0.1.4 (default `ADDON=../agonruntime-addon`). Run it only
+through its checker. `--image` uses a disposable 32 MiB FAT16 image and
+requires `mkfs.fat`, `fsck.fat` and `mcopy`; omit it for a temporary HostFS
+directory. The host checks all score files after MOS loads and rotates
+LF, CRLF and mixed legacy files, including a read-only 183-byte input.
 `clock16` checks the live MOS counter and synthetic cases for the selected
 timing modules. The host timing tests use synthetic samples only.
 `input17` checks the MOS bitmap and GPIO reads against SDK accessors, then
