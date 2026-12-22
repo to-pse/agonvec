@@ -4,7 +4,7 @@ AGONVEC_ROOT := $(dir $(lastword $(MAKEFILE_LIST)))..
 AGONVEC_CPPFLAGS := -I$(AGONVEC_ROOT)/include
 
 # Register each module with an explicit, root-relative source list.
-AGONVEC_AVAILABLE := benchmark cli clock config decimal display font input input_auto input_cli mos_env plot scorecodec scoreedit scoreedit_view scores scorestore stats text
+AGONVEC_AVAILABLE := benchmark cli clock config decimal display font input input_auto input_cli mos_env plot scorecodec scoreedit scoreedit_view scores scorestore stats text vdp
 AGONVEC_benchmark_SOURCES := src/benchmark.c
 AGONVEC_cli_SOURCES := src/cli.c
 AGONVEC_clock_SOURCES := src/clock.c
@@ -25,6 +25,7 @@ AGONVEC_scores_SOURCES := src/scores.c
 AGONVEC_scorestore_SOURCES := src/scorestore.c
 AGONVEC_stats_SOURCES := src/stats.c
 AGONVEC_text_SOURCES := src/text.c
+AGONVEC_vdp_SOURCES := src/vdp.c
 
 AGONVEC_UNKNOWN := $(filter-out $(AGONVEC_AVAILABLE),$(AGONVEC_MODULES))
 ifneq ($(strip $(AGONVEC_UNKNOWN)),)

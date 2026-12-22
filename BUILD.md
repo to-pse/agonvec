@@ -27,6 +27,7 @@ make AGONVEC_MODULES="input_auto input_cli" test adl  # also selection and CLI
 make inputtest                                 # interactive MOS input diagnostics
 make AGONVEC_MODULES=scoreedit test-scoreedit adl       # editor logic and edit18.bin
 make AGONVEC_MODULES=scoreedit_view test-scoreedit adl  # include both vector layouts
+make AGONVEC_MODULES=vdp test adl               # ordered transport and vdp19.bin
 make AGONVEC_MODULES=decimal test adl           # bounded decimal fields only
 make AGONVEC_MODULES="cli config" test adl      # native resolver integration
 make AGONVEC_MODULES="cli config mos_env" test adl  # also build cli05.bin
@@ -86,6 +87,8 @@ python3 -B tests/adl/check_input.py build/adl/release/cli-decimal-input-input_au
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 python3 -B tests/adl/check_scoreedit.py build/adl/release/display-font-plot-scoreedit-scoreedit_view-scores-text/edit18.bin \
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
+python3 -B tests/adl/check_vdp.py build/adl/release/vdp/vdp19.bin \
+    /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 ```
 
 `bench06` checks profile resolution. `bench07` checks run transitions and
@@ -106,6 +109,9 @@ timing modules. The host timing tests use synthetic samples only.
 uses synthetic masks. The checker supplies the arguments for `input_cli`.
 `edit18` uses synthetic input and ticks. With `scoreedit_view` it also
 checks the generated PLOT list in memory for both aspects.
+`vdp19` targets Fab CLI's Fake VDP: it checks live binary writes and GP
+echoes, then expects a timeout because the emulator lacks point replies.
+It does not verify graphics, physical swap timing or hardware throughput.
 
 The separate [interactive input test](docs/input.md#interactive-test) builds
 `build/adl/release/inputtest.bin` with `make inputtest`. Copy it to the
@@ -160,6 +166,10 @@ The host test links the same store source against test-only replacements.
 The [initials editor](docs/scoreedit.md) adds `scores`. Its input and tick
 helpers are inline. `scoreedit_view` adds `scoreedit` and `text`, including
 `display`, `font` and `plot`. Neither selection adds MOS or file access.
+
+The [VDP transport](docs/vdp.md) selects only `src/vdp.c`. It needs
+`mos_puts`, `mos_sysvars` and the startup `sys_vars` pointer on ADL.
+The host fixture substitutes MOS and links `plot` to exercise early flush.
 
 For [timing](docs/clock.md), `clock` and `stats` each select just their own
 C file. The interval helpers and ADL MOS sampler are header-only and can

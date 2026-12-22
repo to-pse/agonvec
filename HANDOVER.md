@@ -3,11 +3,19 @@
 The 0.1.0 development tree provides startup configuration, CLI parsing,
 Development-only benchmark control, direct PLOT output, display geometry,
 vector font data with logical metrics, direct text output, highscore tables,
-an in-memory highscore file codec, MOS score persistence, timing, input
-and a highscore initials editor.
+an in-memory highscore file codec, MOS score persistence, timing, input,
+a highscore initials editor and ordered VDP transport.
 Game integration is pending.
 Read [DESIGN.md](DESIGN.md) for constraints and [ROADMAP.md](ROADMAP.md)
-for the proposed sequence. Next: VDP transport and synchronization (19).
+for the proposed sequence. Next: optional resident VDP paths (20).
+
+[VDP transport](docs/vdp.md): one stream owner, one pending GP. Send
+1…65,535 bytes directly, then reuse the CPU buffer. Drain before external
+output and at boundaries even without a send. GP and point waits have
+both tick and iteration limits; MOS UART writes themselves can block.
+Stop on mismatch or timeout. Leave attempts mode 0 and cursor on without
+clearing the fault. `vdp19` checks live GP wrap and the missing point reply
+under Fab CLI. Verify real drawing fences and mode transitions separately.
 
 [Initials editor](docs/scoreedit.md): seed `scoreedit` with the held mask,
 ASCII key and current tick. Poll once per sample. Only the finishing update

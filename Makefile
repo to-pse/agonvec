@@ -33,7 +33,8 @@ endif
 host_dir := build/host/$(CONFIG)$(selection)
 adl_dir := build/adl/$(CONFIG)$(selection)
 sources := $(patsubst $(AGONVEC_ROOT)/%,%,$(AGONVEC_SOURCES))
-host_sources := $(filter-out $(AGONVEC_mos_env_SOURCES) $(AGONVEC_scorestore_SOURCES) $(AGONVEC_input_SOURCES),$(sources))
+host_sources := $(filter-out $(AGONVEC_mos_env_SOURCES) $(AGONVEC_scorestore_SOURCES) \
+                            $(AGONVEC_input_SOURCES) $(AGONVEC_vdp_SOURCES),$(sources))
 ifneq ($(filter input,$(modules)),)
 host_sources += $(AGONVEC_input_HOST_SOURCES)
 endif
@@ -91,6 +92,9 @@ endif
 ifneq ($(filter scoreedit_view,$(modules)),)
 $(adl_dir)/tests/adl/edit18.o $(host_dir)/tests/host/scoreedit.o: common += -DTEST_SCOREEDIT_VIEW
 endif
+ifneq ($(filter vdp,$(modules)),)
+adl_programs += vdp19
+endif
 adl_bins := $(addprefix $(adl_dir)/,$(addsuffix .bin,$(adl_programs)))
 
 .PHONY: all host adl test clean inputtest
@@ -108,6 +112,19 @@ ifeq ($(filter input_auto input_cli,$(modules)),input_auto input_cli)
 inputtest_bin := build/adl/$(CONFIG)/inputtest.bin
 $(inputtest_bin): $(adl_dir)/tests/interactive/inputtest.o
 -include $(adl_dir)/tests/interactive/inputtest.d
+endif
+
+ifneq ($(filter vdp,$(modules)),)
+vdp_test_objs := $(addprefix $(host_dir)/,tests/host/vdp.o src/vdp.o src/plot.o)
+$(host_dir)/src/vdp.o $(host_dir)/tests/host/vdp.o: common += -Itests/host/vdp
+test: test-vdp
+.PHONY: test-vdp
+test-vdp: $(host_dir)/test-vdp
+	$<
+
+$(host_dir)/test-vdp: $(vdp_test_objs)
+	$(HOST_CC) $^ -o $@
+-include $(vdp_test_objs:.o=.d)
 endif
 
 ifneq ($(filter scoreedit,$(modules)),)

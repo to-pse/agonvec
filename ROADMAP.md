@@ -32,9 +32,10 @@ entry is a hypothesis.
 | [`input_cli`](docs/input.md#options-and-interactive-selection) | Two option descriptors; adds `input`, `cli` and `decimal` | Z/A/S, startup, both builds | 259 B code + 156 B constants; 2 B in CLI arguments |
 | [`scoreedit`](docs/scoreedit.md) | Explicit levels, key and ticks → three initials and finish reason; adds `scores`, uses inline input and timing | Z/A/S, initials entry, both builds | 732 B code + 44 B constants; 20 B state |
 | [`scoreedit_view`](docs/scoreedit.md#optional-vector-view) | Editor, score and tick → bounded vector page; adds `scoreedit` and `text` | Z/A/S, redraw, both builds | 933 B code + 110 B constants; 4,542 B sufficient for output |
+| [`vdp`](docs/vdp.md) | Ordered byte spans, swap, mode setup and bounded GP/point fences; MOS and inline timing | Z/A/S, both builds | 635 B code + 27 B constants; 8 B state |
 
 These are object or state sizes at `-Oz`, not additive binary forecasts.
-All nineteen modules have zero mutable static data. Enabling
+All twenty modules have zero mutable static data. Enabling
 `benchmark` added 1,063 B to the CLI smoke binary including optional-value
 support and one extra helper. Using only profiles adds no run-controller
 code. See [build selections](BUILD.md) and [run semantics](docs/benchmark.md).
@@ -49,7 +50,6 @@ service does not imply a mandatory runtime package.
 
 | Candidate | Caller supplies → mechanism returns or emits | Dependencies | Users / path | Main cost to measure |
 |---|---|---|---|---|
-| `vdp` | Explicit byte spans, video setup and frame boundaries → send, swap, drain, status | MOS/VDP services, clock samples | Z/A/S C+H | Batch size, pending echo, blocking time; no mandatory replay area |
 | `resident` | Owned ID ranges and prepared groups → upload, call, update, release | `vdp`; uses list operations where needed | Z/A/S if beneficial C+H | ID bookkeeping, VDP memory, upload and wire savings |
 | `audio` | Owned channel plan, ordered commands → bounded setup, packet bytes and cleanup | `vdp` transport and low-level audio services | Z/A/S C+H | Ownership, peak event burst and UART traffic |
 | `clip` | Wide raster segments → visible endpoints or rejection | Display bounds, no projection | Z; A/S only if needed H | Branches, division and endpoint precision |
@@ -88,7 +88,7 @@ Scores and input can proceed independently of the graphics sequence.
 | 17 · done | Parallel keyboard and two joystick masks, two fire buttons, optional CLI and interactive selection. Games choose fallback actions. | Host and RUNBIN checked port combinations, ambiguity, edges across zero/multiple updates, gates and repeat. Fab GPIO readings do not establish physical wiring. |
 | 17a · done | Standalone [interactive input test](docs/input.md#interactive-test) for raw GPIO, physical masks, merged edges and detection. | Fab CLI checked startup, restart and Esc return to MOS. Visual and physical controller checks remain manual. |
 | 18 · done | Shared initials editor on 13, 16 and 17, optional direct vector layout. | Host and RUNBIN checked `AAA`, editing, repeat, one-shot confirmation, 15-second inactivity timeout and PLOT output at both aspects. |
-| 19 | Ordered VDP transport, synchronization and mode lifecycle on 09, with tick handling from 16. | Reproduce submission-only and confirmed paths separately. Verify early flush, drain, timeout, mismatch and cleanup before adding resident traffic. |
+| 19 · done | Ordered VDP transport, synchronization and mode lifecycle using inline timing from 16. | Host and RUNBIN checked binary spans, early flush, GP wrap, drain, mismatch, bounded timeout and cleanup. Fake VDP lacks point replies and real display output. |
 | 20 | Optional resident paths on 19. | Probe busy IDs, partial upload, cleanup, direct fallback and identical expanded drawing including final pen. Keep Z-specific mutable programs local initially. |
 | 21 | Bind text from 12 to 20; exercise score-page and initials layouts using 13 and 18. | Compare direct and resident text, changed digits, selection marker and large pages. Keep game-specific presentation and HUD caches. |
 | 22 | Small audio channel and packet layer on 19. | Verify ownership, failed initialization, mute, retrigger order across catch-up, stop and exit. Check peak traffic together with geometry. |
