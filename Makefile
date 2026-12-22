@@ -43,6 +43,9 @@ endif
 ifeq ($(modules),cli config decimal mos_env)
 adl_programs += cli05
 endif
+ifneq ($(filter benchmark,$(modules)),)
+adl_programs += bench06
+endif
 adl_bins := $(addprefix $(adl_dir)/,$(addsuffix .bin,$(adl_programs)))
 
 .PHONY: all host adl test clean
@@ -78,6 +81,22 @@ test-cli: $(host_dir)/test-cli
 $(host_dir)/test-cli: $(cli_test_objs)
 	$(HOST_CC) $^ -o $@
 -include $(cli_test_objs:.o=.d)
+endif
+
+ifneq ($(filter benchmark,$(modules)),)
+benchmark_test_objs := $(addprefix $(host_dir)/,tests/host/benchmark.o src/benchmark.o src/cli.o src/decimal.o)
+ifneq ($(filter config,$(modules)),)
+benchmark_test_objs += $(host_dir)/src/config.o
+$(host_dir)/tests/host/benchmark.o: common += -DTEST_CONFIG
+endif
+test: test-benchmark
+.PHONY: test-benchmark
+test-benchmark: $(host_dir)/test-benchmark
+	$<
+
+$(host_dir)/test-benchmark: $(benchmark_test_objs)
+	$(HOST_CC) $^ -o $@
+-include $(benchmark_test_objs:.o=.d)
 endif
 
 ifneq ($(filter config,$(AGONVEC_MODULES)),)

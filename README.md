@@ -5,6 +5,8 @@ Source-based C library for vector arcade games on Agon computers running MOS 3.0
 [config](docs/config.md) resolves startup settings and descriptive metadata
 from parsed options and an injected reader. The optional `mos_env` module
 reads named MOS system variables.
+Development builds can select [benchmark profiles](docs/benchmark.md)
+to resolve run parameters before startup.
 
 Run `make test` for native tests or `make adl` for the eZ80 build.
 See [BUILD.md](BUILD.md) for requirements and integration, and

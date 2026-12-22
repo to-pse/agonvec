@@ -6,6 +6,12 @@
 #include <agonvec/version.h>
 #include <string.h>
 
+#ifdef AGONVEC_CLI_OPTIONAL_VALUES
+#define OPTIONAL(values) ((values)[0] == '\001')
+#else
+#define OPTIONAL(values) 0
+#endif
+
 static av_cli_status help(av_cli_args *args, void *ctx, const char *value)
 {
     (void)args; (void)ctx; (void)value;
@@ -73,7 +79,9 @@ av_cli_status av_cli_parse(av_cli_args *out, int argc, char *const argv[],
         const av_cli_option *option = find(options, argv[i], &value);
         if (!option) return AV_CLI_UNKNOWN;
         if (option->values) {
-            if (!value || !*value) return AV_CLI_MISSING;
+            if (OPTIONAL(option->values)) {
+                if (value && !*value) return AV_CLI_INVALID;
+            } else if (!value || !*value) return AV_CLI_MISSING;
         } else if (value) return AV_CLI_INVALID;
         av_cli_status result = option->apply(out, ctx, value);
         if (result == AV_CLI_HELP || result == AV_CLI_VERSION) out->error_index = 0;
@@ -90,8 +98,12 @@ void av_cli_print_help(const av_cli_option *const options[], av_cli_write write,
         write(ctx, "--");
         write(ctx, option->name);
         if (option->values) {
-            write(ctx, "=");
-            write(ctx, option->values);
+            if (OPTIONAL(option->values)) {
+                write(ctx, option->values + 1);
+            } else {
+                write(ctx, "=");
+                write(ctx, option->values);
+            }
         }
         write(ctx, "  ");
         write(ctx, option->help);

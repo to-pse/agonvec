@@ -14,6 +14,8 @@ make AGONVEC_MODULES=decimal test adl           # bounded decimal fields only
 make AGONVEC_MODULES="cli config" test adl      # native resolver integration
 make AGONVEC_MODULES="cli config mos_env" test adl  # also build cli05.bin
 make AGONVEC_MODULES="config mos_env" test adl  # include MOS reader and env04
+make CONFIG=development AGONVEC_MODULES=benchmark test adl  # includes bench06.bin
+make CONFIG=development AGONVEC_MODULES="benchmark config" test adl
 make AGONVEC_MODULES= test adl   # smoke only, no library modules
 sh tools/check-build.sh          # two clean builds of both profiles; compare binaries
 make clean                       # remove both targets and profiles
@@ -41,6 +43,8 @@ python3 tests/adl/check_env.py build/adl/release/config-mos_env/env04.bin \
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 python3 -B tests/adl/check_cli.py build/adl/release/cli-config-decimal-mos_env/cli05.bin \
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
+python3 -B tests/adl/check_benchmark.py build/adl/development/benchmark-cli-decimal/bench06.bin \
+    /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 ```
 
 ## Consumer makefile
@@ -62,3 +66,11 @@ and the SDK include directory). The fragment defaults to headers only.
 Unknown names stop Make. The fragment adds no build rules, toolchain,
 libraries or linker options. The application compiles the chosen sources
 and owns the final link.
+
+The optional [benchmark module](docs/benchmark.md) requires
+`CONFIG=development` before inclusion. Make rejects other profiles. It adds
+`cli` and `decimal`, and sets `AGONVEC_BENCHMARK` and
+`AGONVEC_CLI_OPTIONAL_VALUES` in `AGONVEC_CPPFLAGS`. Apply those flags to
+both game and library sources. Guard profile tables, handlers and option
+list entries with `#ifdef AGONVEC_BENCHMARK`, including in development builds
+that can omit this module.

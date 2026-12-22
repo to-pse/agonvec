@@ -60,6 +60,12 @@ assign to caller-owned scratch fields and return `AV_CLI_OK` or
 an error or early exit. Defer side effects and cross-option checks until
 all arguments are known. See [the example](../tests/host/cli.c) for both forms.
 
+With `AGONVEC_CLI_OPTIONAL_VALUES` enabled, use `AV_CLI_OPTIONAL("NAME")`
+in the value syntax slot for `--option[=NAME]`. The handler gets `NULL`
+for `--option` and a nonempty string for `--option=NAME`. `--option=` is
+invalid. The [benchmark module](benchmark.md) enables this feature and
+supplies the `--benchmark[=NAME]` and `--benchmark-steps=N` descriptors.
+
 ## Decimal fields
 
 `decimal` alone provides `<agonvec/decimal.h>`. For example, to read three

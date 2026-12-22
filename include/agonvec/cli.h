@@ -23,6 +23,11 @@ typedef struct {
     av_cli_status (*apply)(av_cli_args *args, void *ctx, const char *value);
 } av_cli_option;
 
+#ifdef AGONVEC_CLI_OPTIONAL_VALUES
+/* Tag the help syntax without changing the layout of existing descriptors. */
+#define AV_CLI_OPTIONAL(syntax) "\001[=" syntax "]"
+#endif
+
 extern const av_cli_option av_cli_help, av_cli_version, av_cli_aspect, av_cli_seed;
 
 /* NULL-terminated option list. Handlers write to scratch state only.
