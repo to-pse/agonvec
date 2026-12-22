@@ -36,6 +36,10 @@ sources := $(patsubst $(AGONVEC_ROOT)/%,%,$(AGONVEC_SOURCES))
 host_sources := $(filter-out $(AGONVEC_mos_env_SOURCES) $(AGONVEC_scorestore_SOURCES) \
                             $(AGONVEC_input_SOURCES) $(AGONVEC_vdp_SOURCES) \
                             $(AGONVEC_resident_SOURCES),$(sources))
+ifneq ($(filter text_resident,$(modules)),)
+# These objects need the MOS fixture in test-text21, like resident itself.
+host_sources := $(filter-out src/text_resident.c src/text_fields.c src/scores_view.c,$(host_sources))
+endif
 ifneq ($(filter input,$(modules)),)
 host_sources += $(AGONVEC_input_HOST_SOURCES)
 endif
@@ -100,9 +104,30 @@ ifneq ($(filter resident,$(modules)),)
 adl_programs += res20
 $(adl_dir)/res20.bin: test_wrap := --wrap=_mos_puts --wrap=_av_vdp_cursor
 endif
+ifneq ($(filter text_fields,$(modules)),)
+adl_programs += text21
+text21_objs := $(addprefix $(host_dir)/,tests/host/text21.o src/text_fields.o src/text.o \
+                           src/display.o src/font.o src/plot.o)
+ifneq ($(filter scores_view,$(modules)),)
+text21_objs += $(host_dir)/src/scores_view.o $(host_dir)/src/scores.o
+$(adl_dir)/tests/adl/text21.o $(host_dir)/tests/host/text21.o: common += -DTEST_SCORES_VIEW
+endif
+ifneq ($(filter text_resident,$(modules)),)
+text21_objs += $(addprefix $(host_dir)/src/,text_resident.o resident.o vdp.o)
+$(host_dir)/tests/host/text21.o: common += -Itests/host/vdp
+$(adl_dir)/text21.bin: test_wrap := --wrap=_mos_puts --wrap=_av_vdp_cursor
+endif
+test: test-text21
+.PHONY: test-text21
+test-text21: $(host_dir)/test-text21
+	$<
+$(host_dir)/test-text21: $(text21_objs)
+	$(HOST_CC) $^ -o $@
+-include $(text21_objs:.o=.d)
+endif
 adl_bins := $(addprefix $(adl_dir)/,$(addsuffix .bin,$(adl_programs)))
 
-.PHONY: all host adl test clean inputtest residenttest
+.PHONY: all host adl test clean inputtest residenttest texttest
 all: host adl
 host: $(host_dir)/smoke
 adl: $(adl_bins)
@@ -115,6 +140,15 @@ inputtest:
 
 residenttest:
 	$(MAKE) AGONVEC_MODULES=resident build/adl/$(CONFIG)/residenttest.bin
+
+texttest:
+	$(MAKE) AGONVEC_MODULES="text_resident scores_view scoreedit_view" build/adl/$(CONFIG)/texttest.bin
+
+ifeq ($(filter scoreedit_view scores_view text_resident,$(modules)),scoreedit_view scores_view text_resident)
+texttest_bin := build/adl/$(CONFIG)/texttest.bin
+$(texttest_bin): $(adl_dir)/tests/interactive/texttest.o
+-include $(adl_dir)/tests/interactive/texttest.d
+endif
 
 ifneq ($(filter resident,$(modules)),)
 residenttest_bin := build/adl/$(CONFIG)/residenttest.bin
@@ -386,7 +420,7 @@ $(host_dir)/smoke: $(host_objs)
 
 # Only standalone ADL test programs link the SDK startup and runtime.
 $(adl_bins): $(adl_dir)/%.bin: $(adl_dir)/tests/adl/%.o
-$(adl_bins) $(inputtest_bin) $(residenttest_bin): $(adl_objs) $(adl_script) $(ADL_PREFIX)/lib/libagon.a
+$(adl_bins) $(inputtest_bin) $(residenttest_bin) $(texttest_bin): $(adl_objs) $(adl_script) $(ADL_PREFIX)/lib/libagon.a
 	$(adl_ld) -defsym=RAM_START=0x040000 -defsym=RAM_SIZE=0x070000 \
 	    -defsym=STACKTOP=0x0B0000 -defsym=_has_exit_handler=0 \
 	    -T $(adl_script) --oformat binary -Map=$(@:.bin=.map) \

@@ -30,6 +30,9 @@ make AGONVEC_MODULES=scoreedit_view test-scoreedit adl  # include both vector la
 make AGONVEC_MODULES=vdp test adl               # ordered transport and vdp19.bin
 make AGONVEC_MODULES=resident test-resident adl # resident packets and res20.bin
 make residenttest                              # manual graphical comparison
+make AGONVEC_MODULES=scores_view test-text21 adl # direct fields and score page
+make AGONVEC_MODULES="text_resident scores_view" test-text21 adl
+make texttest                                  # manual text and score comparison
 make AGONVEC_MODULES=decimal test adl           # bounded decimal fields only
 make AGONVEC_MODULES="cli config" test adl      # native resolver integration
 make AGONVEC_MODULES="cli config mos_env" test adl  # also build cli05.bin
@@ -93,6 +96,9 @@ python3 -B tests/adl/check_vdp.py build/adl/release/vdp/vdp19.bin \
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 python3 -B tests/adl/check_resident.py build/adl/release/plot-resident-vdp/res20.bin \
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
+python3 -B tests/adl/check_resident.py \
+    build/adl/release/display-font-plot-resident-scores-scores_view-text-text_fields-text_resident-vdp/text21.bin \
+    /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 ```
 
 `bench06` checks profile resolution. `bench07` checks run transitions and
@@ -121,6 +127,12 @@ VDP buffers locally and sends GP to Fab CLI. For the [visual comparison](docs/re
 use `make residenttest` and `RUNBIN residenttest.bin` on graphical Fab or
 hardware. The unwrapped binary is `build/adl/release/residenttest.bin`
 (`development` with `CONFIG=development`).
+
+`text21` checks numeric fields and, when selected, score pages and
+expanded glyph programs. Resident selections use the same test-only
+wrapping strategy as `res20`. `make texttest` builds the separate
+[visual check](docs/text-fields.md#visual-check) at
+`build/adl/release/texttest.bin`. Use `RUNBIN texttest.bin` in graphical Fab.
 
 The separate [interactive input test](docs/input.md#interactive-test) builds
 `build/adl/release/inputtest.bin` with `make inputtest`. Copy it to the
@@ -160,6 +172,11 @@ It uses the anchor types and inline arithmetic from `display.h`. Select
 The [direct text module](docs/text.md) selects `src/text.c` and adds
 `display`, `font` and `plot` once in either profile. It does not submit
 the generated list or require a device runtime.
+
+[Text fields](docs/text-fields.md) add `text`; `scores_view` adds
+`text_fields` and `scores`. Select `text_resident` to combine `text_fields`
+and `resident`. Apply `AGONVEC_CPPFLAGS` to all sources since this selection
+includes the bank in `av_text_field`.
 
 The [highscore table](docs/scores.md) selects only `src/scores.c` in
 either profile. The caller supplies the entry array.

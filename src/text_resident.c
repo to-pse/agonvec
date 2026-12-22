@@ -1,0 +1,88 @@
+/* Copyright (C) 2026 Tobias Erichsen
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * Relative glyphs and MOVE/CALL from AGONOIDS src/vectorfont.c. */
+#include <agonvec/text_resident.h>
+#include "plot_internal.h"
+#include "text_internal.h"
+
+/* One-based bank slots, not paths. Space never occupies an ID. */
+static const uint8_t slots[] = {
+    ['0'-'!'] = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+    ['A'-'!'] = 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
+                24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36,
+    ['.'-'!'] = 37, ['-'-'!'] = 38, ['!'-'!'] = 39, ['?'-'!'] = 40,
+    ['*'-'!'] = 41, ['/'-'!'] = 42, [':'-'!'] = 43, ['^'-'!'] = 44,
+    ['&'-'!'] = 45, [','-'!'] = 46, [';'-'!'] = 47
+};
+
+/* Compile the direct geometry at the origin, then convert in place.
+ * All local endpoints are nonnegative and fit one byte. DOT_FILL is
+ * already relative and leaves the pen at the bottom right. */
+static void relative(uint8_t *p, const uint8_t *end)
+{
+    int x = 0, y = 0;
+    for (; p < end; p += 6) {
+        if (p[1] == AV_PLOT_DOT_FILL) {
+            x += p[2];
+            y += p[4];
+        } else {
+            int nx = p[2], ny = p[4];
+            av_plot_pack(p, p[1] - 4, nx - x, ny - y);
+            x = nx;
+            y = ny;
+        }
+    }
+}
+
+bool av_text_resident_init(av_text_field *field, av_vdp *vdp, unsigned first,
+                           const av_display *display, unsigned height, unsigned count)
+{
+    if ((count != AV_TEXT_DIGITS && count != AV_TEXT_CORE && count != AV_TEXT_ALL) ||
+        height < AV_FONT_MIN_HEIGHT || height > AV_FONT_MAX_HEIGHT ||
+        !av_resident_init(&field->bank, vdp, first, count)) return false;
+    av_text_prepare(&field->size, display, height);
+    uint8_t data[AV_TEXT_MAX_GLYPH_BYTES];
+    av_plot_writer w;
+    av_plot_init(&w, data, sizeof data);
+    for (unsigned i = 1; i <= count; ++i) {
+        unsigned j = 0;
+        while (j < sizeof slots && slots[j] != i) ++j;
+        if (j == sizeof slots) return false;
+        av_plot_reset(&w);
+        if (av_text_glyph(&w, &field->size, av_font_lookup('!' + j), 0, 0) != AV_TEXT_OK)
+            return false;
+        relative(data, w.next);
+        if (!av_resident_upload(&field->bank, data, av_plot_size(&w))) return false;
+    }
+    return true;
+}
+
+av_text_result av_text_resident_write(av_plot_writer *w, const av_text_field *field,
+                                      const av_text_layout *layout, const char *text, size_t length)
+{
+    const av_text_size *size = &field->size;
+    const av_resident *bank = &field->bank;
+    av_font_extent extent;
+    if (bank->status != AV_RESIDENT_READY || !av_font_measure(&size->metrics, length, &extent))
+        return AV_TEXT_RANGE;
+    int dx = layout->dx + av_font_offset(extent.width, layout->horizontal);
+    int y = av_display_y(layout->y, av_font_offset(extent.height, layout->vertical));
+    av_plot_writer out = *w;
+    for (; length; --length, dx += size->metrics.advance) {
+        char c = *text++;
+        if (c == ' ' || (layout->policy == AV_TEXT_SKIP_EXTRA && (c == ',' || c == ';')))
+            continue;
+        uint8_t index = (uint8_t)(c - '!');
+        uint8_t slot = index < sizeof slots ? slots[index] : 0;
+        if (!slot) {
+            if (layout->policy != AV_TEXT_QUESTION) continue;
+            slot = slots['?'-'!'];
+        }
+        if (slot > bank->count || (unsigned)(dx - INT16_MIN) > UINT16_MAX) return AV_TEXT_RANGE;
+        int x = av_display_x(&size->display, layout->x, dx);
+        if (!av_text_fits(size, x, y)) return AV_TEXT_RANGE;
+        if (!av_resident_at(&out, bank, bank->first + slot - 1, x, y)) return AV_TEXT_FULL;
+    }
+    *w = out;
+    return AV_TEXT_OK;
+}

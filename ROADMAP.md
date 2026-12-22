@@ -34,9 +34,12 @@ entry is a hypothesis.
 | [`scoreedit_view`](docs/scoreedit.md#optional-vector-view) | Editor, score and tick → bounded vector page; adds `scoreedit` and `text` | Z/A/S, redraw, both builds | 933 B code + 110 B constants; 4,542 B sufficient for output |
 | [`vdp`](docs/vdp.md) | Ordered byte spans, swap, mode setup and bounded GP/point fences; MOS and inline timing | Z/A/S, both builds | 635 B code + 27 B constants; 8 B state |
 | [`resident`](docs/resident.md) | Verified ID banks, uploads, COPY_REF and batched calls; adds `plot` and `vdp` | Z/A/S, both builds | 1,521 B code + 4 B constants, 142 B cursor support; 9 B per bank |
+| [`text_fields`](docs/text-fields.md) | Reusable byte spans and padded 32-bit numbers; adds `text` | Z/A/S, both builds | 216 B code, 16 B per field; 325 B code and 25 B per field with resident support |
+| [`text_resident`](docs/text-fields.md#resident-setup) | Relative glyph banks and MOVE/CALL; adds `text_fields` and `resident` | Z/A/S, both builds | 1,307 B code + 62 B constants; 10, 45 or 47 IDs per bank |
+| [`scores_view`](docs/text-fields.md#highscore-page) | Top ten in the current colour; adds `scores` and `text_fields` | Z/A/S, redraw, both builds | 651 B code + 69 B constants; up to 1,968 B output with resident fields |
 
 These are object or state sizes at `-Oz`, not additive binary forecasts.
-All twenty-one modules have zero mutable static data. Enabling
+All twenty-four modules have zero mutable static data. Enabling
 `benchmark` added 1,063 B to the CLI smoke binary including optional-value
 support and one extra helper. Using only profiles adds no run-controller
 code. See [build selections](BUILD.md) and [run semantics](docs/benchmark.md).
@@ -90,7 +93,7 @@ Scores and input can proceed independently of the graphics sequence.
 | 18 · done | Shared initials editor on 13, 16 and 17, optional direct vector layout. | Host and RUNBIN checked `AAA`, editing, repeat, one-shot confirmation, 15-second inactivity timeout and PLOT output at both aspects. |
 | 19 · done | Ordered VDP transport, synchronization and mode lifecycle using inline timing from 16. | Host and RUNBIN checked binary spans, early flush, GP wrap, drain, mismatch, bounded timeout and cleanup. Fake VDP lacks point replies and real display output. |
 | 20 · done | Optional resident paths on 19, with explicit ID banks and COPY_REF. | Host and RUNBIN fixtures checked conflicts, partial setup, reverse cleanup, expanded drawing and pen continuation. `residenttest` is ready for manual graphical checks. |
-| 21 | Bind text from 12 to 20; exercise score-page and initials layouts using 13 and 18. | Compare direct and resident text, changed digits, selection marker and large pages. Keep game-specific presentation and HUD caches. |
+| 21 · done | Reusable fields, resident glyphs and one direct/resident score layout. | Host and RUNBIN checked expanded geometry, both aspects, decimal limits, table bounds and cleanup. `texttest` is ready for manual comparison including the editor. |
 | 22 | Small audio channel and packet layer on 19. | Verify ownership, failed initialization, mute, retrigger order across catch-up, stop and exit. Check peak traffic together with geometry. |
 | 23 | Integration readiness: pin compatible revisions and exercise the selected paths in small consumer fixtures. | Both builds have bounded memory and clear ownership. Record comparable reference inputs, presentation paths, failure cases and target controls before replacing game code. |
 

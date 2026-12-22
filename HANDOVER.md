@@ -4,10 +4,22 @@ The 0.1.0 development tree provides startup configuration, CLI parsing,
 Development-only benchmark control, direct PLOT output, display geometry,
 vector font data with logical metrics, direct text output, highscore tables,
 an in-memory highscore file codec, MOS score persistence, timing, input,
-a highscore initials editor, ordered VDP transport and resident lists.
+a highscore initials editor, ordered VDP transport, resident lists,
+text fields, resident glyphs and a shared score page.
 Game integration is pending.
 Read [DESIGN.md](DESIGN.md) for constraints and [ROADMAP.md](ROADMAP.md)
-for the proposed sequence. Next: resident text and score layouts (21).
+for the proposed sequence. Next: a small audio channel and packet layer (22).
+
+[Text fields and score pages](docs/text-fields.md): `text_fields` is
+direct by default. Select `text_resident` for optional digit, core or
+complete banks and use the manifest flags in every translation unit.
+Prepare each height and aspect once. `scores_view` borrows the table
+and fields of heights 32 and 12. One layout serves direct and resident
+output. Keep unchanged spans and page policy in the game. `text21`
+compares expanded commands with direct geometry under RUNBIN. For the
+pending graphical check run `make texttest`, then `RUNBIN texttest.bin`:
+1 compares text, 2/3 compare score pages, 4 shows the editor, A changes
+aspect and Esc releases both banks.
 
 [Resident lists](docs/resident.md): plan disjoint banks, fill in ascending
 order on the hidden mode 129 page and clear after the literal probes.

@@ -2,7 +2,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * Scaling and dot geometry adapted from AGONZONE src/vector_hud.inc
  * and AGONOIDS src/vectorfont.c. */
-#include <agonvec/text.h>
+#include "text_internal.h"
 
 bool av_text_prepare(av_text_size *size, const av_display *display, unsigned height)
 {
@@ -34,9 +34,7 @@ static av_text_result emit(av_plot_writer *w, const av_text_size *size,
 {
     av_font_point p;
     av_font_event event;
-    if ((unsigned)(x - INT16_MIN) >= (UINT16_MAX + 1u) - size->x[AV_FONT_GRID_WIDTH] ||
-        (unsigned)(y - INT16_MIN) >= (UINT16_MAX + 1u) - size->metrics.height)
-        return AV_TEXT_RANGE;
+    if (!av_text_fits(size, x, y)) return AV_TEXT_RANGE;
 
     bool down = false;
     while ((event = av_font_next(&glyph, &p)) != AV_FONT_END) {
