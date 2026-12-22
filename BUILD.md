@@ -19,6 +19,9 @@ make AGONVEC_MODULES=text test adl              # direct vector text and text12.
 make AGONVEC_MODULES=scores test adl            # in-memory ranking and scores13.bin
 make AGONVEC_MODULES=scorecodec test adl        # file formats and codec14.bin
 make AGONVEC_MODULES=scorestore test adl        # injected host I/O and store15.bin
+make AGONVEC_MODULES=clock test adl             # fixed simulation steps
+make AGONVEC_MODULES=stats test adl             # independent frame and step rates
+make AGONVEC_MODULES="clock stats" test adl     # both timing checks in clock16.bin
 make AGONVEC_MODULES=decimal test adl           # bounded decimal fields only
 make AGONVEC_MODULES="cli config" test adl      # native resolver integration
 make AGONVEC_MODULES="cli config mos_env" test adl  # also build cli05.bin
@@ -72,6 +75,8 @@ python3 -B tests/adl/check_scorecodec.py build/adl/release/decimal-scorecodec-sc
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 python3 -B tests/adl/check_scorestore.py build/adl/release/decimal-scorecodec-scores-scorestore/store15.bin \
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
+python3 -B tests/adl/check_clock.py build/adl/release/clock-stats/clock16.bin \
+    /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 ```
 
 `bench06` checks profile resolution. `bench07` checks run transitions and
@@ -86,6 +91,8 @@ selected it also checks the exact command bytes for a square in each aspect.
 round trips and rejection paths in memory.
 Run `store15` only through its checker on the disposable SD directory.
 It changes test files through MOS and the host verifies the final bytes.
+`clock16` checks the live MOS counter and synthetic cases for the selected
+timing modules. The host timing tests use synthetic samples only.
 
 ## Consumer makefile
 
@@ -132,6 +139,10 @@ The [MOS score store](docs/scorestore.md) adds `scorecodec` and enables
 its private inspection path with `AGONVEC_SCORESTORE`. Apply the manifest's
 `AGONVEC_CPPFLAGS` to all sources. Use MOS 3 FatFS services on the target.
 The host test links the same store source against test-only replacements.
+
+For [timing](docs/clock.md), `clock` and `stats` each select just their own
+C file. The interval helpers and ADL MOS sampler are header-only and can
+be used without either module.
 
 The optional [benchmark module](docs/benchmark.md) requires
 `CONFIG=development` before inclusion. Make rejects other profiles. It adds

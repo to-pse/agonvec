@@ -3,10 +3,18 @@
 The 0.1.0 development tree provides startup configuration, CLI parsing,
 Development-only benchmark control, direct PLOT output, display geometry,
 vector font data with logical metrics, direct text output, highscore tables,
-an in-memory highscore file codec and MOS score persistence.
+an in-memory highscore file codec, MOS score persistence and timing.
 Game integration is pending.
 Read [DESIGN.md](DESIGN.md) for constraints and [ROADMAP.md](ROADMAP.md)
-for the proposed sequence. Next: timebase and bounded timing (16).
+for the proposed sequence. Next: joystick and keyboard input (17).
+
+[Timing](docs/clock.md): sample `av_mos_now()` once and reuse the low
+24-bit tick value. MOS advances by two per VBlank; 120 ticks/s is nominal
+at 60 Hz. Interval 2 and limit 8 match both games. Keep rendering
+policy in the game. Use independent `stats` for elapsed-window rates;
+do not replace confirmed-session bins with submission counts. `clock16`
+checks synthetic samples and live MOS progression. Benchmark step budgets
+remain independent of elapsed time.
 
 [scorestore](docs/scorestore.md) loads primary, backup, then temporary
 without changing files. A save rechecks all copies, protects a sole valid
@@ -59,7 +67,7 @@ non-null config profile for reference runs. For step-based profiles, include
 `benchmark_run.h`, check before each update and count only completed updates.
 Keep the controller across game restarts. `bench06` checks profile selection;
 `bench07` checks transitions and counter boundaries via MOS. The consumer
-owns the loop. Timing and reporting are still open.
+owns the loop and decides which events to time and report.
 
 `cli` uses the independently selectable `decimal` module. See
 [CLI integration](docs/cli.md) for per-game option lists, startup order and

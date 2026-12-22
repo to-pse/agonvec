@@ -25,9 +25,11 @@ entry is a hypothesis.
 | [`scores`](docs/scores.md) | Caller storage, initials and score → rank or stable insertion; independent | Z/A/S, score handling, both builds | 624 B code; 5 B per table plus 7 B per place |
 | [`scorecodec`](docs/scorecodec.md) | Game ID and byte span ↔ table; adds `scores`, `decimal` | Z/A/S, load and save, both builds | 1,850 B code + 73 B constants; caller buffer |
 | [`scorestore`](docs/scorestore.md) | Paths, game ID, table and work span → load source or save status; adds `scorecodec`, uses MOS 3 FatFS | Z/A/S, load and save, both builds | 1,549 B code + 6 B constants; 1,911 B linked increase over codec alone |
+| [`clock`](docs/clock.md) | Explicit ticks → bounded fixed steps and phase; independent. Header-only intervals and optional MOS sample | Z/A/S, each sample, both builds | 310 B code; 8 B state |
+| [`stats`](docs/clock.md#optional-statistics) | Explicit samples and events → elapsed-window frame and step rates; independent | Z/A/S as needed, both builds | 380 B code; 11 B state and 14 B output |
 
 These are object or state sizes at `-Oz`, not additive binary forecasts.
-All twelve modules have zero mutable static data. Enabling
+All fourteen modules have zero mutable static data. Enabling
 `benchmark` added 1,063 B to the CLI smoke binary including optional-value
 support and one extra helper. Using only profiles adds no run-controller
 code. See [build selections](BUILD.md) and [run semantics](docs/benchmark.md).
@@ -42,7 +44,6 @@ service does not imply a mandatory runtime package.
 
 | Candidate | Caller supplies → mechanism returns or emits | Dependencies | Users / path | Main cost to measure |
 |---|---|---|---|---|
-| `clock` | Tick samples and previous phase → elapsed time, due updates and remainder | None for arithmetic; caller reads time | Z/A/S H | Per-clock state, wrap and catch-up cost |
 | `vdp` | Explicit byte spans, video setup and frame boundaries → send, swap, drain, status | MOS/VDP services, clock samples | Z/A/S C+H | Batch size, pending echo, blocking time; no mandatory replay area |
 | `resident` | Owned ID ranges and prepared groups → upload, call, update, release | `vdp`; uses list operations where needed | Z/A/S if beneficial C+H | ID bookkeeping, VDP memory, upload and wire savings |
 | `input` | Keyboard and two port samples, previous masks → levels, edges and release gates | Key map and GPIO for sampling only | Z/A/S H | Per-source masks and polling rate |
@@ -50,7 +51,6 @@ service does not imply a mandatory runtime package.
 | `audio` | Owned channel plan, ordered commands → bounded setup, packet bytes and cleanup | `vdp` transport and low-level audio services | Z/A/S C+H | Ownership, peak event burst and UART traffic |
 | `clip` | Wide raster segments → visible endpoints or rejection | Display bounds, no projection | Z; A/S only if needed H | Branches, division and endpoint precision |
 | `project3d` | Bounded camera coordinates and projection parameters → projected points | Optional ez80math; game selects visibility and models | Z only for now H | Transform cost, intermediate ranges, fallback and scratch |
-| `stats` | Explicitly submitted or confirmed samples → labeled counters and windows | Tick values, no benchmark or file dependency | Z/A, S if requested H+C | Counter widths, optional bins, reporting cost |
 | `report` | Selected statistics and metadata → bounded rows | Optional `stats`, writer/file adapter | Z first C | Row scratch, integer formatting, storage errors |
 | `strip` | Visible interval, period and offset → visible spans and seam positions | None for span math; caller draws | Z/S only if proven H | Seam arithmetic, visible vertices and clipping |
 | Development capture | Optional measurement windows and comparisons around existing code | `benchmark` plus selected sample sources | Z/A if needed H+C, Development only | Instrumentation overhead and capture storage |
@@ -81,7 +81,7 @@ Scores and input can proceed independently of the graphics sequence.
 | 13 · done | Independent highscore tables with 1…255 places. | Host reference sequences and RUNBIN top ten passed for stable ties, positive 32-bit scores, eviction, initials and storage bounds. |
 | 14 · done | Both legacy readers and AGONVEC version 1 reader/writer on 13 + `decimal`. | Host and RUNBIN checked imports, game identity, exact bytes and error handling. Failed reads preserve the table. |
 | 15 · done | MOS score persistence on 14. | Host fault injection and disposable MOS files verified load priority, read-back, backup rotation and recovery. No power-loss guarantee. |
-| 16 | Timebase, elapsed ticks and bounded step calculation. | Wrap, zero and multiple updates, catch-up cap, pause and retained phase with synthetic samples. No loop or automatic clock polling. |
+| 16 · done | MOS ticks, intervals, bounded fixed steps and optional elapsed-window rates. | Host reference sequences and RUNBIN checked wrap, phase, pause, overload and rate counters. Live MOS samples advanced in Fab. |
 | 17 | Both joysticks and keyboard active in parallel by default. Support two fire buttons and game-specific single-button fallback. | Optional interactive device and fire-button detection, no mandatory setup. Verify simultaneous presses, source selection, merging, release gates, repeat and zero/multiple-update frames. |
 | 18 | Shared highscore initials editor on 13, 16 and 17. Start at `AAA` with a default 15-second inactivity timeout. | Restart the timer on actual interaction. Automatically accept the current initials on timeout. Check edits, repeat, acceptance and idle input. |
 | 19 | Ordered VDP transport, synchronization and mode lifecycle on 09, with tick handling from 16. | Reproduce submission-only and confirmed paths separately. Verify early flush, drain, timeout, mismatch and cleanup before adding resident traffic. |

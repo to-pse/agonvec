@@ -46,6 +46,15 @@ endif
 ifneq ($(filter benchmark,$(modules)),)
 adl_programs += bench06 bench07
 endif
+ifneq ($(filter clock stats,$(modules)),)
+adl_programs += clock16
+endif
+ifneq ($(filter clock,$(modules)),)
+$(adl_dir)/tests/adl/clock16.o: common += -DTEST_CLOCK
+endif
+ifneq ($(filter stats,$(modules)),)
+$(adl_dir)/tests/adl/clock16.o: common += -DTEST_STATS
+endif
 ifneq ($(filter plot,$(modules)),)
 adl_programs += plot09
 endif
@@ -75,6 +84,30 @@ host: $(host_dir)/smoke
 adl: $(adl_bins)
 test: host
 	$(host_dir)/smoke
+
+ifneq ($(filter clock,$(modules)),)
+clock_test_objs := $(host_dir)/tests/host/clock.o $(host_dir)/src/clock.o
+test: test-clock
+.PHONY: test-clock
+test-clock: $(host_dir)/test-clock
+	$<
+
+$(host_dir)/test-clock: $(clock_test_objs)
+	$(HOST_CC) $^ -o $@
+-include $(clock_test_objs:.o=.d)
+endif
+
+ifneq ($(filter stats,$(modules)),)
+stats_test_objs := $(host_dir)/tests/host/stats.o $(host_dir)/src/stats.o
+test: test-stats
+.PHONY: test-stats
+test-stats: $(host_dir)/test-stats
+	$<
+
+$(host_dir)/test-stats: $(stats_test_objs)
+	$(HOST_CC) $^ -o $@
+-include $(stats_test_objs:.o=.d)
+endif
 
 ifneq ($(filter scorestore,$(modules)),)
 store_test_objs := $(addprefix $(host_dir)/,tests/host/scorestore.o src/scorestore.o src/scorecodec.o src/scores.o src/decimal.o)
