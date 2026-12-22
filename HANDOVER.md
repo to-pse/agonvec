@@ -1,9 +1,12 @@
 # Development handover
 
-Development builds may select `benchmark` for [profile resolution](docs/benchmark.md).
+Development builds may select `benchmark` for [profiles and fixed-step runs](docs/benchmark.md).
 The consumer owns the profiles. Parse, resolve the request, then pass a
-non-null config profile for reference runs. `bench06` exercises real MOS
-arguments. Execution, timing and reporting are still open.
+non-null config profile for reference runs. For step-based profiles, include
+`benchmark_run.h`, check before each update and count only completed updates.
+Keep the controller across game restarts. `bench06` checks profile selection;
+`bench07` checks transitions and counter boundaries via MOS. The consumer
+owns the loop. Timing and reporting are still open.
 
 `cli` uses the independently selectable `decimal` module. See
 [CLI integration](docs/cli.md) for per-game option lists, startup order and

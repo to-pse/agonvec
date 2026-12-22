@@ -1,4 +1,4 @@
-"""Verify benchmark profile selection with real MOS arguments in Fab CLI."""
+"""Verify benchmark profiles or step counters with real MOS arguments in Fab CLI."""
 # SPDX-License-Identifier: GPL-3.0-or-later
 from pathlib import Path
 import shutil
@@ -8,7 +8,7 @@ import tempfile
 from check_env import boot
 
 
-CASES = [
+PROFILE_CASES = [
     ("--seed=123", "off"),
     ("--benchmark", "quick ref 3600 42"),
     ("--benchmark=full", "full ref 16777216 123"),
@@ -19,19 +19,28 @@ CASES = [
     ("--benchmark=", "parse error"),
 ]
 
+RUN_CASES = [
+    (f"--benchmark --benchmark-steps={budget}", f"{budget:08X}")
+    for budget in (1, 2, 0x00FFFFFF, 0x01000000, 0x01000001, 0xFFFFFFFE, 0xFFFFFFFF)
+]
+
 
 if __name__ == "__main__":
     if len(sys.argv) < 5 or "--mos" not in sys.argv[2:]:
-        sys.exit("Usage: check_benchmark.py BENCH06.BIN [LOADER ...] CLI --mos MOS3.BIN")
+        sys.exit("Usage: check_benchmark.py {bench06,bench07}.bin [LOADER ...] CLI --mos MOS3.BIN")
     binary = Path(sys.argv[1]).resolve()
-    script = "".join(f"RUNBIN bench06.bin {args}\n" for args, _ in CASES)
+    name = binary.stem.lower()
+    if name not in ("bench06", "bench07"):
+        sys.exit("Expected bench06.bin or bench07.bin")
+    cases = PROFILE_CASES if name == "bench06" else RUN_CASES
+    script = "".join(f"RUNBIN {name}.bin {args}\n" for args, _ in cases)
     with tempfile.TemporaryDirectory(dir=binary.parent) as tmp:
         sd = Path(tmp)
-        shutil.copyfile(binary, sd / "bench06.bin")
+        shutil.copyfile(binary, sd / f"{name}.bin")
         (sd / "!boot.obey").write_bytes(script.encode("ascii"))
         output = boot(sys.argv[2:], sd)
     print(output)
-    expected = ["bench06: " + result for _, result in CASES] + ["/ *"]
+    expected = [f"{name}: {result}" for _, result in cases] + ["/ *"]
     if output.splitlines()[-len(expected):] != expected:
         sys.exit("Incomplete run or unexpected benchmark results")
-    print("bench06: OK")
+    print(f"{name}: OK")

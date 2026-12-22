@@ -14,7 +14,7 @@ make AGONVEC_MODULES=decimal test adl           # bounded decimal fields only
 make AGONVEC_MODULES="cli config" test adl      # native resolver integration
 make AGONVEC_MODULES="cli config mos_env" test adl  # also build cli05.bin
 make AGONVEC_MODULES="config mos_env" test adl  # include MOS reader and env04
-make CONFIG=development AGONVEC_MODULES=benchmark test adl  # includes bench06.bin
+make CONFIG=development AGONVEC_MODULES=benchmark test adl  # bench06.bin and bench07.bin
 make CONFIG=development AGONVEC_MODULES="benchmark config" test adl
 make AGONVEC_MODULES= test adl   # smoke only, no library modules
 sh tools/check-build.sh          # two clean builds of both profiles; compare binaries
@@ -45,7 +45,12 @@ python3 -B tests/adl/check_cli.py build/adl/release/cli-config-decimal-mos_env/c
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 python3 -B tests/adl/check_benchmark.py build/adl/development/benchmark-cli-decimal/bench06.bin \
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
+python3 -B tests/adl/check_benchmark.py build/adl/development/benchmark-cli-decimal/bench07.bin \
+    /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 ```
+
+`bench06` checks profile resolution. `bench07` checks run transitions and
+the final increments near 24- and 32-bit limits using prepared counters.
 
 ## Consumer makefile
 
