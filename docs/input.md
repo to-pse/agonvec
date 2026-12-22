@@ -6,6 +6,34 @@ selection. Both include `input` and can be selected independently.
 Release gates, edges and repeat are inline. Repeat uses the header-only
 [tick helpers](clock.md), with no clock or benchmark object required.
 
+## Interactive test
+
+Run `make inputtest` and copy `build/adl/release/inputtest.bin` to the
+SD card. Use a single-buffered MOS text display with at least 40 columns
+and 21 rows. The program keeps the current mode.
+
+```text
+RUNBIN inputtest.bin
+RUNBIN inputtest.bin --joystick=auto --controls=auto
+```
+
+The [options below](#options-and-interactive-selection) default to `both`.
+Both physical ports remain visible even with `--joystick=none`. Brackets
+mark held buttons. Use the cursor keys and Space for keyboard input.
+`GPIO` is the unchanged 16-bit word: a zero bit means pressed. The port,
+`Keys` and `Merged` masks use **set** bits for active inputs. In hex:
+`01` up, `02` down, `04` left, `08` right, `10` fire 1, `20` fire 2.
+`Merged` includes the keyboard and selected ports, cancelling opposites.
+The controls setting labels the layout without remapping buttons.
+`+` and `-` retain the last press and release masks separately for each
+port and the merge. `--` means no edge yet.
+
+For `auto`, release the fire buttons, press the available buttons together
+on one stick, then release. The display shows the observed port and fire
+mask. **R** repeats the requested detection, or starts detection of both
+settings if no interactive choice was requested. **Esc** returns to MOS
+even while waiting for release.
+
 ## Sample once, consume on update
 
 On ADL, call `av_mos_input_init()` once and keep its `const volatile

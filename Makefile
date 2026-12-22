@@ -87,12 +87,22 @@ adl_programs += store15
 endif
 adl_bins := $(addprefix $(adl_dir)/,$(addsuffix .bin,$(adl_programs)))
 
-.PHONY: all host adl test clean
+.PHONY: all host adl test clean inputtest
 all: host adl
 host: $(host_dir)/smoke
 adl: $(adl_bins)
 test: host
 	$(host_dir)/smoke
+
+# Resolve the interactive program's own modules without changing other goals.
+inputtest:
+	$(MAKE) AGONVEC_MODULES="input_auto input_cli" build/adl/$(CONFIG)/inputtest.bin
+
+ifeq ($(filter input_auto input_cli,$(modules)),input_auto input_cli)
+inputtest_bin := build/adl/$(CONFIG)/inputtest.bin
+$(inputtest_bin): $(adl_dir)/tests/interactive/inputtest.o
+-include $(adl_dir)/tests/interactive/inputtest.d
+endif
 
 ifneq ($(filter input,$(modules)),)
 input_test_objs := $(host_dir)/tests/host/input.o \
@@ -312,11 +322,12 @@ $(host_dir)/smoke: $(host_objs)
 	$(HOST_CC) $^ -o $@
 
 # Only standalone ADL test programs link the SDK startup and runtime.
-$(adl_bins): $(adl_dir)/%.bin: $(adl_dir)/tests/adl/%.o $(adl_objs) $(adl_script) $(ADL_PREFIX)/lib/libagon.a
+$(adl_bins): $(adl_dir)/%.bin: $(adl_dir)/tests/adl/%.o
+$(adl_bins) $(inputtest_bin): $(adl_objs) $(adl_script) $(ADL_PREFIX)/lib/libagon.a
 	$(adl_ld) -defsym=RAM_START=0x040000 -defsym=RAM_SIZE=0x070000 \
 	    -defsym=STACKTOP=0x0B0000 -defsym=_has_exit_handler=0 \
 	    -T $(adl_script) --oformat binary -Map=$(@:.bin=.map) \
-	    -o $@ $(adl_objs) $< -L$(ADL_PREFIX)/lib -lagon
+	    -o $@ $(filter %.o,$^) -L$(ADL_PREFIX)/lib -lagon
 	$(ADL_PREFIX)/bin/agondev-setname $@ > /dev/null
 
 clean:

@@ -24,6 +24,7 @@ make AGONVEC_MODULES=stats test adl             # independent frame and step rat
 make AGONVEC_MODULES="clock stats" test adl     # both timing checks in clock16.bin
 make AGONVEC_MODULES=input test adl             # physical masks, edges and repeat
 make AGONVEC_MODULES="input_auto input_cli" test adl  # also selection and CLI
+make inputtest                                 # interactive MOS input diagnostics
 make AGONVEC_MODULES=decimal test adl           # bounded decimal fields only
 make AGONVEC_MODULES="cli config" test adl      # native resolver integration
 make AGONVEC_MODULES="cli config mos_env" test adl  # also build cli05.bin
@@ -99,6 +100,10 @@ It changes test files through MOS and the host verifies the final bytes.
 timing modules. The host timing tests use synthetic samples only.
 `input17` checks the MOS bitmap and GPIO reads against SDK accessors, then
 uses synthetic masks. The checker supplies the arguments for `input_cli`.
+
+The separate [interactive input test](docs/input.md#interactive-test) builds
+`build/adl/release/inputtest.bin` with `make inputtest`. Copy it to the
+Agon SD card and run `RUNBIN inputtest.bin`. It is not part of `make adl`.
 
 ## Consumer makefile
 

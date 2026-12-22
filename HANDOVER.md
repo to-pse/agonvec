@@ -8,6 +8,11 @@ Game integration is pending.
 Read [DESIGN.md](DESIGN.md) for constraints and [ROADMAP.md](ROADMAP.md)
 for the proposed sequence. Next: shared highscore initials editor (18).
 
+17a: `make inputtest` builds the [interactive diagnostic](docs/input.md#interactive-test)
+at `build/adl/release/inputtest.bin`. Run it on hardware or in the graphical
+emulator to check port order, diagonals, both fire buttons and release.
+R restarts detection; Esc returns to MOS.
+
 [Input](docs/input.md): keep the three source masks separate until the
 game chooses a merge policy. Accumulate edges on every poll and consume
 only after delivery. Use the same tick sample for optional repeat; 36/10
