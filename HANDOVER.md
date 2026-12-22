@@ -5,10 +5,16 @@ Development-only benchmark control, direct PLOT output, display geometry,
 vector font data with logical metrics, direct text output, highscore tables,
 an in-memory highscore file codec, MOS score persistence, timing, input,
 a highscore initials editor, ordered VDP transport, resident lists,
-text fields, resident glyphs, a shared score page and VDP audio.
+text fields, resident glyphs, a shared score page, VDP audio and a game RNG.
 Game integration is pending.
 Read [DESIGN.md](DESIGN.md) for constraints and [ROADMAP.md](ROADMAP.md)
-for the proposed sequence. Next: integration readiness and consumer fixtures (23).
+for the proposed sequence. Next: integration readiness and consumer fixtures.
+
+The optional [RNG](docs/rng.md) is available for future games such as
+AGONPATROL. Seed each caller-owned stream, including when the seed is zero.
+`rng23` checks the same vectors on host and ADL. Keep both games' original
+generators, seeding, range mapping and draw order during initial integration
+to preserve gameplay and benchmark references. Any switch is a separate change.
 
 [Audio](docs/audio.md) needs only `vdp`. Reserve distinct physical
 channels, use plan indices for live commands, and configure envelopes

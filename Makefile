@@ -34,7 +34,7 @@ host_dir := build/host/$(CONFIG)$(selection)
 adl_dir := build/adl/$(CONFIG)$(selection)
 sources := $(patsubst $(AGONVEC_ROOT)/%,%,$(AGONVEC_SOURCES))
 host_sources := $(filter-out $(AGONVEC_audio_SOURCES) $(AGONVEC_mos_env_SOURCES) $(AGONVEC_scorestore_SOURCES) \
-                            $(AGONVEC_input_SOURCES) $(AGONVEC_vdp_SOURCES) \
+                            $(AGONVEC_input_SOURCES) $(AGONVEC_rng_SOURCES) $(AGONVEC_vdp_SOURCES) \
                             $(AGONVEC_resident_SOURCES),$(sources))
 ifneq ($(filter text_resident,$(modules)),)
 # These objects need the MOS fixture in test-text21, like resident itself.
@@ -42,6 +42,9 @@ host_sources := $(filter-out src/text_resident.c src/text_fields.c src/scores_vi
 endif
 ifneq ($(filter input,$(modules)),)
 host_sources += $(AGONVEC_input_HOST_SOURCES)
+endif
+ifneq ($(filter rng,$(modules)),)
+host_sources += $(AGONVEC_rng_HOST_SOURCES)
 endif
 host_objs := $(addprefix $(host_dir)/,$(host_sources:.c=.o) tests/host/smoke.o)
 adl_objs := $(addprefix $(adl_dir)/,$(addsuffix .o,$(basename $(sources))))
@@ -103,6 +106,17 @@ endif
 ifneq ($(filter audio,$(modules)),)
 adl_programs += audio22
 $(adl_dir)/audio22.bin: test_wrap := --wrap=_mos_puts
+endif
+ifneq ($(filter rng,$(modules)),)
+adl_programs += rng23
+rng_test_objs := $(addprefix $(host_dir)/,tests/host/rng.o src/rng.o)
+test: test-rng
+.PHONY: test-rng
+test-rng: $(host_dir)/test-rng
+	$<
+$(host_dir)/test-rng: $(rng_test_objs)
+	$(HOST_CC) $^ -o $@
+-include $(rng_test_objs:.o=.d)
 endif
 ifneq ($(filter resident,$(modules)),)
 adl_programs += res20

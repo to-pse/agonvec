@@ -38,9 +38,10 @@ entry is a hypothesis.
 | [`text_resident`](docs/text-fields.md#resident-setup) | Relative glyph banks and MOVE/CALL; adds `text_fields` and `resident` | Z/A/S, both builds | 1,307 B code + 62 B constants; 10, 45 or 47 IDs per bank |
 | [`scores_view`](docs/text-fields.md#highscore-page) | Top ten in the current colour; adds `scores` and `text_fields` | Z/A/S, redraw, both builds | 651 B code + 69 B constants; up to 1,968 B output with resident fields |
 | [`audio`](docs/audio.md) | Checked voice plan, envelopes, ordered notes and updates; adds `vdp` | Z/A/S, setup and events, both builds | 2,879 B code + 27 B constants, 201 B transport support; 17 B state + 5 B per voice and ≥15 B wire span |
+| [`rng`](docs/rng.md) | Seeded 16-bit draws and multiply-high bounds; independent | Future games, both builds | 152 B code; 4 B per stream |
 
 These are object or state sizes at `-Oz`, not additive binary forecasts.
-All twenty-five modules have zero mutable static data. Enabling
+All twenty-six modules have zero mutable static data. Enabling
 `benchmark` added 1,063 B to the CLI smoke binary including optional-value
 support and one extra helper. Using only profiles adds no run-controller
 code. See [build selections](BUILD.md) and [run semantics](docs/benchmark.md).
@@ -66,7 +67,7 @@ In particular, keep one font dataset including punctuation, one
 score codec with two legacy readers, and one transport owner. Keep graphics
 independent of sound, projection, file access and statistics. Compose simple
 menus and initials entry from text and input first. Keep page choreography,
-particles, terrain, parallax rates, RNG sequences and model programs in games.
+particles, terrain, parallax rates, RNG stream selection and model programs in games.
 
 ## Proposed delivery order
 
@@ -95,7 +96,13 @@ Scores and input can proceed independently of the graphics sequence.
 | 20 · done | Optional resident paths on 19, with explicit ID banks and COPY_REF. | Host and RUNBIN fixtures checked conflicts, partial setup, reverse cleanup, expanded drawing and pen continuation. `residenttest` is ready for manual graphical checks. |
 | 21 · done | Reusable fields, resident glyphs and one direct/resident score layout. | Host and RUNBIN checked expanded geometry, both aspects, decimal limits, table bounds and cleanup. `texttest` is ready for manual comparison including the editor. |
 | 22 · done | Ordered audio packets and checked channel setup on 19. | Host and RUNBIN checked partial ownership, mute, catch-up order, concurrent sounds, burst and cleanup. `audiotest` is ready for listening checks. |
-| 23 | Integration readiness: pin compatible revisions and exercise the selected paths in small consumer fixtures. | Both builds have bounded memory and clear ownership. Record comparable reference inputs, presentation paths, failure cases and target controls before replacing game code. |
+| 23 · done | Optional game RNG with caller-owned streams. | Host period check and matching host and RUNBIN vectors for seeds, state, draws and bounds. |
+| M1 gate | Integration readiness: pin compatible revisions and exercise the selected paths in small consumer fixtures. | Both builds have bounded memory and clear ownership. Record comparable reference inputs, presentation paths, failure cases and target controls before replacing game code. |
+
+Keep the original RNGs and range mappings during the first AGONZONE and
+AGONOIDS integrations. Changing their random sequences would invalidate
+gameplay and benchmark comparisons. Evaluate adoption separately. New
+games such as AGONPATROL can select `rng` from the start.
 
 M1 needs working text and recoverable scores as well as a viable direct
 and resident path. It does **not** require a universal renderer or a new

@@ -35,6 +35,7 @@ make AGONVEC_MODULES="text_resident scores_view" test-text21 adl
 make texttest                                  # manual text and score comparison
 make AGONVEC_MODULES=audio test-audio adl       # audio packets and audio22.bin
 make audiotest                                 # manual sound check
+make AGONVEC_MODULES=rng test adl               # RNG vectors, period and rng23.bin
 make AGONVEC_MODULES=decimal test adl           # bounded decimal fields only
 make AGONVEC_MODULES="cli config" test adl      # native resolver integration
 make AGONVEC_MODULES="cli config mos_env" test adl  # also build cli05.bin
@@ -97,6 +98,8 @@ python3 -B tests/adl/check_scoreedit.py build/adl/release/display-font-plot-scor
 python3 -B tests/adl/check_vdp.py build/adl/release/vdp/vdp19.bin \
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 python3 -B tests/adl/check_audio.py build/adl/release/audio-vdp/audio22.bin \
+    /path/to/agon-cli-emulator --mos /path/to/MOS.bin
+python3 -B tests/adl/check_rng.py build/adl/release/rng/rng23.bin \
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 python3 -B tests/adl/check_resident.py build/adl/release/plot-resident-vdp/res20.bin \
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
@@ -170,6 +173,9 @@ and owns the final link.
 
 The independent [PLOT writer](docs/plot.md) selects only `src/plot.c` in
 either profile. It requires no device or transport services.
+
+For [game randomness](docs/rng.md), assemble `src/rng_adl.asm` with
+`-march=ez80+full`. The host build substitutes `src/rng.c`.
 
 The [display geometry module](docs/display.md) selects `src/display.c`
 in either profile. Its inline operations use native integers. It uses
