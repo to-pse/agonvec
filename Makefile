@@ -52,6 +52,9 @@ endif
 ifneq ($(filter display,$(modules)),)
 adl_programs += display10
 endif
+ifneq ($(filter font,$(modules)),)
+adl_programs += font11
+endif
 adl_bins := $(addprefix $(adl_dir)/,$(addsuffix .bin,$(adl_programs)))
 
 .PHONY: all host adl test clean
@@ -60,6 +63,22 @@ host: $(host_dir)/smoke
 adl: $(adl_bins)
 test: host
 	$(host_dir)/smoke
+
+ifneq ($(filter font,$(modules)),)
+font_test_objs := $(host_dir)/tests/host/font.o $(host_dir)/src/font.o
+ifneq ($(filter display,$(modules)),)
+font_test_objs += $(host_dir)/src/display.o
+$(host_dir)/tests/host/font.o: common += -DTEST_DISPLAY
+endif
+test: test-font
+.PHONY: test-font
+test-font: $(host_dir)/test-font
+	$<
+
+$(host_dir)/test-font: $(font_test_objs)
+	$(HOST_CC) $^ -o $@
+-include $(font_test_objs:.o=.d)
+endif
 
 ifneq ($(filter display,$(modules)),)
 display_test_objs := $(host_dir)/tests/host/display.o $(host_dir)/src/display.o

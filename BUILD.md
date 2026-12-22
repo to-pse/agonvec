@@ -13,6 +13,8 @@ make CONFIG=development test adl
 make AGONVEC_MODULES=plot test adl              # direct PLOT lists and plot09.bin
 make AGONVEC_MODULES=display test adl           # geometry and display10.bin
 make AGONVEC_MODULES="display plot" test adl    # also compare corrected PLOT bytes
+make AGONVEC_MODULES=font test adl              # glyphs, metrics and font11.bin
+make AGONVEC_MODULES="font display plot" test adl  # also check cell positioning on host
 make AGONVEC_MODULES=decimal test adl           # bounded decimal fields only
 make AGONVEC_MODULES="cli config" test adl      # native resolver integration
 make AGONVEC_MODULES="cli config mos_env" test adl  # also build cli05.bin
@@ -56,6 +58,8 @@ python3 -B tests/adl/check_display.py build/adl/release/display/display10.bin \
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 python3 -B tests/adl/check_display.py build/adl/release/display-plot/display10.bin \
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
+python3 -B tests/adl/check_font.py build/adl/release/font/font11.bin \
+    /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 ```
 
 `bench06` checks profile resolution. `bench07` checks run transitions and
@@ -63,6 +67,7 @@ the final increments near 24- and 32-bit limits using prepared counters.
 `plot09` checks command bytes, capacity failures and pen tracking in memory.
 `display10` checks local offsets and anchors on both profiles. With `plot`
 selected it also checks the exact command bytes for a square in each aspect.
+`font11` checks decoded paths, sizes, line extents and anchored cell positions.
 
 ## Consumer makefile
 
@@ -90,6 +95,10 @@ either profile. It requires no device or transport services.
 The [display geometry module](docs/display.md) selects `src/display.c`
 in either profile. Its inline operations use native integers. It uses
 `av_aspect` from `config.h` without selecting `config` or `plot`.
+
+The [vector font](docs/font.md) selects only `src/font.c` in either profile.
+It uses the anchor types and inline arithmetic from `display.h`. Select
+`display` as well to initialize a display profile for raster positioning.
 
 The optional [benchmark module](docs/benchmark.md) requires
 `CONFIG=development` before inclusion. Make rejects other profiles. It adds

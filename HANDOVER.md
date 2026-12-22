@@ -1,10 +1,19 @@
 # Development handover
 
 The 0.1.0 development tree provides startup configuration, CLI parsing,
-Development-only benchmark control, direct PLOT output and display geometry.
+Development-only benchmark control, direct PLOT output, display geometry
+and vector font data with logical metrics.
 Game integration is pending.
 Read [DESIGN.md](DESIGN.md) for constraints and [ROADMAP.md](ROADMAP.md)
-for the proposed sequence. Next: shared font data and metrics.
+for the proposed sequence. Next: glyph and caption emission.
+
+The optional [font](docs/font.md) supplies 48 constant paths and reusable
+metrics for heights 6…72. `font11` checks representative events and metrics
+via RUNBIN; host tests compare every path. Preserve the consumer's choice
+of missing glyph, size fallback and odd-width centering. Use one cursor per
+traversal. Check large dots and final pen position when adding drawing.
+The SDK supplies `__bdivu` for size setup; verify availability before linking
+with a reduced runtime.
 
 Initialize [display](docs/display.md) once per layout. Keep raster anchors
 fixed and round each logical X offset from the same origin. `display10`

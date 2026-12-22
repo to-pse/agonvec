@@ -20,9 +20,10 @@ entry is a hypothesis.
 | `benchmark` | Consumer profile table → effective parameters; optional inline fixed-step state; adds `cli` and `decimal` | Z/A and possibly S, Development only; resolution cold, counting hot | 903 B code + 121 B constants for resolver and options; 9 B per run |
 | [`plot`](docs/plot.md) | Caller span and points → bounded absolute/relative PLOT groups; independent | Z/A/S, drawing, both builds | 520 B code; 16 B per writer plus caller buffer |
 | [`display`](docs/display.md) | Aspect → 640×480 profile, local distances and anchors; config types only | Z/A/S, setup and drawing, both builds | 53 B initialization plus inline operations; 1 B per profile |
+| [`font`](docs/font.md) | Character, height and length → strokes, metrics and aligned origins; inline display anchors only | Z/A/S, setup and drawing, both builds | 240 B code plus inline operations; 426 B constants; 3 B per size |
 
 These are object or state sizes at `-Oz`, not additive binary forecasts.
-All seven modules have zero mutable static data. Enabling
+All eight modules have zero mutable static data. Enabling
 `benchmark` added 1,063 B to the CLI smoke binary including optional-value
 support and one extra helper. Using only profiles adds no run-controller
 code. See [build selections](BUILD.md) and [run semantics](docs/benchmark.md).
@@ -37,7 +38,6 @@ service does not imply a mandatory runtime package.
 
 | Candidate | Caller supplies → mechanism returns or emits | Dependencies | Users / path | Main cost to measure |
 |---|---|---|---|---|
-| `font` | Selected constant strokes, size and string → glyphs, advances, width and aligned origins | None for metrics | Z/A/S C+H | Constant tables and lookups; no upload or frame buffer |
 | `text` | Positioned glyphs → relative strokes, direct captions or upload bytes | `font`, `plot`, `display`; residency optional | Z/A/S C+H | Worst glyph, setup work and repeated HUD traffic |
 | `clock` | Tick samples and previous phase → elapsed time, due updates and remainder | None for arithmetic; caller reads time | Z/A/S H | Per-clock state, wrap and catch-up cost |
 | `vdp` | Explicit byte spans, video setup and frame boundaries → send, swap, drain, status | MOS/VDP services, clock samples | Z/A/S C+H | Batch size, pending echo, blocking time; no mandatory replay area |
@@ -54,7 +54,7 @@ service does not imply a mandatory runtime package.
 | Development capture | Optional measurement windows and comparisons around existing code | `benchmark` plus selected sample sources | Z/A if needed H+C, Development only | Instrumentation overhead and capture storage |
 
 Keep related operations together until a cost justifies splitting them.
-In particular, start with one font dataset plus selectable extras, one
+In particular, keep one font dataset including punctuation, one
 score codec with two legacy readers, and one transport owner. Keep graphics
 independent of sound, projection, file access and statistics. Compose simple
 menus and initials entry from text and input first. Keep page choreography,
@@ -74,7 +74,7 @@ Scores and input can proceed independently of the graphics sequence.
 |---|---|---|
 | 09 · done | Bounded display-list writer and direct PLOT primitives. | Host and ADL emulator checks passed for reference bytes, signed limits, capacity, reuse and pen tracking. ADL packing costs compared statically. |
 | 10 · done | Display geometry and anchors, independent of transport. | Host and ADL emulator checks passed for both aspects, rounding, common origins, bounds and PLOT bytes. |
-| 11 | Common font data and layout, using 10 for aspect-aware positioning. | Compare every shared character by identity, A punctuation, spaces, fallback, empty text, all used sizes, width and horizontal/vertical anchors. Compare constant footprints. |
+| 11 · done | Common font data and logical layout, using 10 for anchors. | All 48 paths matched on host. Host and ADL emulator checks passed for metrics and alignment. Compared ASCII and packed links. |
 | 12 | Glyph and caption emission on 09–11. | Match direct expanded strokes, large dots, pen and alignment for title, HUD and score examples. Bound worst-case output; no per-frame font conversion requirement. |
 | 13 | Score table and insertion, independent of graphics. | Configurable capacities, stable ties, nonzero scores, full table and initials validation. No file or eligibility logic. |
 | 14 | Legacy readers and one new writer on 13 + `decimal`. Agree on the versioned format first. | Both legacy fixtures and new round trip; reject bad order, range, counts, truncation where detectable and foreign game identity. No legacy writes. |
@@ -158,8 +158,7 @@ layer graph, terrain generator or particle engine on speculation.
 
 ## Decisions still open
 
-- **Before 11–12:** constant path encoding and optional subsets versus
-  decoder cost; select sizes and precompiled captions per consumer.
+- **Before 12:** select sizes and precompiled captions per consumer.
 - **Before 14–15:** new file identifier, game discriminator, integrity and
   end marker, path migration, oversized imports and recovery after failed
   replacement. Preserve readable originals and never write a legacy format.
