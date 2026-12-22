@@ -2,16 +2,22 @@
 
 The 0.1.0 development tree provides startup configuration, CLI parsing,
 Development-only benchmark control, direct PLOT output, display geometry
-and vector font data with logical metrics.
+and vector font data with logical metrics and direct text output.
 Game integration is pending.
 Read [DESIGN.md](DESIGN.md) for constraints and [ROADMAP.md](ROADMAP.md)
-for the proposed sequence. Next: glyph and caption emission.
+for the proposed sequence. Next: score table and insertion.
+
+Select [text](docs/text.md) for direct, bounded glyph and line output.
+It adds `display`, `font` and `plot`. Prepare each used height and aspect
+once. Keep the separate rounding of cell origin and local X, and the
+bottom-right pen after a filled dot. A rejected call preserves the list
+and pen; unused bytes may change. `text12` checks both aspects via RUNBIN.
 
 The optional [font](docs/font.md) supplies 48 constant paths and reusable
 metrics for heights 6…72. `font11` checks representative events and metrics
 via RUNBIN; host tests compare every path. Preserve the consumer's choice
 of missing glyph, size fallback and odd-width centering. Use one cursor per
-traversal. Check large dots and final pen position when adding drawing.
+traversal. The host text check shares the original ASCII reference paths.
 The SDK supplies `__bdivu` for size setup; verify availability before linking
 with a reduced runtime.
 

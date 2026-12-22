@@ -15,6 +15,7 @@ make AGONVEC_MODULES=display test adl           # geometry and display10.bin
 make AGONVEC_MODULES="display plot" test adl    # also compare corrected PLOT bytes
 make AGONVEC_MODULES=font test adl              # glyphs, metrics and font11.bin
 make AGONVEC_MODULES="font display plot" test adl  # also check cell positioning on host
+make AGONVEC_MODULES=text test adl              # direct vector text and text12.bin
 make AGONVEC_MODULES=decimal test adl           # bounded decimal fields only
 make AGONVEC_MODULES="cli config" test adl      # native resolver integration
 make AGONVEC_MODULES="cli config mos_env" test adl  # also build cli05.bin
@@ -60,6 +61,8 @@ python3 -B tests/adl/check_display.py build/adl/release/display-plot/display10.b
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 python3 -B tests/adl/check_font.py build/adl/release/font/font11.bin \
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
+python3 -B tests/adl/check_text.py build/adl/release/display-font-plot-text/text12.bin \
+    /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 ```
 
 `bench06` checks profile resolution. `bench07` checks run transitions and
@@ -68,6 +71,7 @@ the final increments near 24- and 32-bit limits using prepared counters.
 `display10` checks local offsets and anchors on both profiles. With `plot`
 selected it also checks the exact command bytes for a square in each aspect.
 `font11` checks decoded paths, sizes, line extents and anchored cell positions.
+`text12` compares in-memory PLOT bytes and pen state, including rollback.
 
 ## Consumer makefile
 
@@ -99,6 +103,10 @@ in either profile. Its inline operations use native integers. It uses
 The [vector font](docs/font.md) selects only `src/font.c` in either profile.
 It uses the anchor types and inline arithmetic from `display.h`. Select
 `display` as well to initialize a display profile for raster positioning.
+
+The [direct text module](docs/text.md) selects `src/text.c` and adds
+`display`, `font` and `plot` once in either profile. It does not submit
+the generated list or require a device runtime.
 
 The optional [benchmark module](docs/benchmark.md) requires
 `CONFIG=development` before inclusion. Make rejects other profiles. It adds

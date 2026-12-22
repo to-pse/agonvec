@@ -19,6 +19,21 @@ static const char *plot_cases(void)
     REQUIRE(av_plot_init(&w, data, 24));
     REQUIRE(!av_plot_size(&w) && !w.known && w.data == data);
 
+    static const uint8_t dots[] = {
+        25, 0x45, 255, 255, 7, 0, 25, 0x41, 2, 0, 253, 255,
+        25, 4, 10, 0, 20, 0, 25, 0x61, 1, 0, 2, 0
+    };
+    REQUIRE(av_plot_absolute(&w, AV_PLOT_PIXEL, -1, 7) && PEN(-1, 7));
+    REQUIRE(av_plot_relative(&w, AV_PLOT_PIXEL, 2, -3) && PEN(1, 4));
+    REQUIRE(av_plot_absolute(&w, AV_PLOT_MOVE, 10, 20));
+    REQUIRE(av_plot_relative(&w, AV_PLOT_DOT_FILL, 1, 2) && PEN(11, 22));
+    REQUIRE(!av_plot_relative(&w, AV_PLOT_DOT_FILL, 2, 2) && PEN(11, 22));
+    REQUIRE(av_plot_size(&w) == sizeof dots && !memcmp(data, dots, sizeof dots));
+    av_plot_reuse(&w);
+    REQUIRE(av_plot_absolute(&w, AV_PLOT_DOT_FILL, 13, 24) && PEN(13, 24));
+    REQUIRE(av_plot_size(&w) == 6 && data[1] == 0x65 && data[2] == 13 && data[4] == 24);
+    av_plot_reset(&w);
+
     /* AGONOIDS: first three points of rock_geometry_0[0], via upload(). */
     static const uint8_t rock[] = {
         25, 0, 28, 0, 0, 0,  25, 1, 248, 255, 14, 0,  25, 1, 242, 255, 5, 0

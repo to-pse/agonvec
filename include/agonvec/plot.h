@@ -12,7 +12,10 @@ typedef struct {
     bool known;
 } av_plot_writer;
 
-typedef enum { AV_PLOT_MOVE, AV_PLOT_DRAW } av_plot_op;
+/* The two dot operations use the same absolute/relative mode bit as lines. */
+typedef enum {
+    AV_PLOT_MOVE, AV_PLOT_DRAW, AV_PLOT_PIXEL = 0x41, AV_PLOT_DOT_FILL = 0x61
+} av_plot_op;
 typedef enum { AV_PLOT_DIRECTED, AV_PLOT_REVERSIBLE } av_plot_order;
 
 /* The buffer must be a separate writable span, even for zero capacity.

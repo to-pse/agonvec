@@ -40,6 +40,13 @@ leaves the signed 16-bit range the pen becomes unknown. Further relative
 commands cannot recover it. An absolute command establishes a new known
 endpoint; use MOVE first if the drawing origin matters.
 
+For [vector text dots](text.md#rounding-and-pen), the same append functions
+accept `AV_PLOT_PIXEL` (absolute `0x45`, relative `0x41`) and
+`AV_PLOT_DOT_FILL` (absolute `0x65`, relative `0x61`). A pixel sets the pen
+at the dot. For a fill, first position the pen at the upper left and give
+the bottom right as the endpoint. Both commands follow the same capacity
+and pen tracking rules as DRAW.
+
 `av_plot_line(&w, ax, ay, bx, by, order)` draws one edge:
 
 - `AV_PLOT_DIRECTED` always ends at B. With the pen at A, emit only DRAW B
