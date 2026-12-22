@@ -3,10 +3,19 @@
 The 0.1.0 development tree provides startup configuration, CLI parsing,
 Development-only benchmark control, direct PLOT output, display geometry,
 vector font data with logical metrics, direct text output, highscore tables,
-an in-memory highscore file codec, MOS score persistence and timing.
+an in-memory highscore file codec, MOS score persistence, timing and input.
 Game integration is pending.
 Read [DESIGN.md](DESIGN.md) for constraints and [ROADMAP.md](ROADMAP.md)
-for the proposed sequence. Next: joystick and keyboard input (17).
+for the proposed sequence. Next: shared highscore initials editor (18).
+
+[Input](docs/input.md): keep the three source masks separate until the
+game chooses a merge policy. Accumulate edges on every poll and consume
+only after delivery. Use the same tick sample for optional repeat; 36/10
+ticks match the games' 18/5 steps. `input_auto` and `input_cli` are
+independent additions. Pass the benchmark flag to detection at startup.
+`input17` checks all 4,096 port combinations. Fab CLI returned all GPIO
+bits low, so physical release needs a separate check. The reduced runtime
+manifest lacks the `mos_getkbmap` wrapper used to cache the bitmap pointer.
 
 [Timing](docs/clock.md): sample `av_mos_now()` once and reuse the low
 24-bit tick value. MOS advances by two per VBlank; 120 ticks/s is nominal

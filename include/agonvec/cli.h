@@ -4,6 +4,9 @@
 
 #include <agonvec/config.h>
 #include <stdint.h>
+#ifdef AGONVEC_INPUT_CLI
+#include <agonvec/input.h>
+#endif
 
 typedef enum {
     AV_CLI_OK, AV_CLI_HELP, AV_CLI_VERSION,
@@ -14,6 +17,9 @@ typedef struct {
     av_config_cli config;
     uint16_t seed;    /* 0 = omitted; explicit seeds are 1..65535 */
     int error_index;  /* argv index, 0 if no offending token */
+#ifdef AGONVEC_INPUT_CLI
+    av_input_options input;  /* Keep ctx available for benchmark and game options. */
+#endif
 } av_cli_args;
 
 typedef struct {
@@ -29,6 +35,9 @@ typedef struct {
 #endif
 
 extern const av_cli_option av_cli_help, av_cli_version, av_cli_aspect, av_cli_seed;
+#ifdef AGONVEC_INPUT_CLI
+extern const av_cli_option av_cli_joystick, av_cli_controls;
+#endif
 
 /* NULL-terminated option list. Handlers write to scratch state only.
  * Consume the parsed settings and ctx only on AV_CLI_OK. */

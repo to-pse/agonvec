@@ -27,9 +27,12 @@ entry is a hypothesis.
 | [`scorestore`](docs/scorestore.md) | Paths, game ID, table and work span → load source or save status; adds `scorecodec`, uses MOS 3 FatFS | Z/A/S, load and save, both builds | 1,549 B code + 6 B constants; 1,911 B linked increase over codec alone |
 | [`clock`](docs/clock.md) | Explicit ticks → bounded fixed steps and phase; independent. Header-only intervals and optional MOS sample | Z/A/S, each sample, both builds | 310 B code; 8 B state |
 | [`stats`](docs/clock.md#optional-statistics) | Explicit samples and events → elapsed-window frame and step rates; independent | Z/A/S as needed, both builds | 380 B code; 11 B state and 14 B output |
+| [`input`](docs/input.md) | Keyboard map and port word → three masks; inline merge, edges, gate and repeat | Z/A/S, each sample, both builds | 108 B ADL sampler; 3 B sample, 3 B per edge state |
+| [`input_auto`](docs/input.md#options-and-interactive-selection) | Observed fire gesture → selected port and/or button count; adds `input` | Z/A/S, optional setup, both builds | 240 B code; 2 B state |
+| [`input_cli`](docs/input.md#options-and-interactive-selection) | Two option descriptors; adds `input`, `cli` and `decimal` | Z/A/S, startup, both builds | 259 B code + 156 B constants; 2 B in CLI arguments |
 
 These are object or state sizes at `-Oz`, not additive binary forecasts.
-All fourteen modules have zero mutable static data. Enabling
+All seventeen modules have zero mutable static data. Enabling
 `benchmark` added 1,063 B to the CLI smoke binary including optional-value
 support and one extra helper. Using only profiles adds no run-controller
 code. See [build selections](BUILD.md) and [run semantics](docs/benchmark.md).
@@ -46,7 +49,6 @@ service does not imply a mandatory runtime package.
 |---|---|---|---|---|
 | `vdp` | Explicit byte spans, video setup and frame boundaries → send, swap, drain, status | MOS/VDP services, clock samples | Z/A/S C+H | Batch size, pending echo, blocking time; no mandatory replay area |
 | `resident` | Owned ID ranges and prepared groups → upload, call, update, release | `vdp`; uses list operations where needed | Z/A/S if beneficial C+H | ID bookkeeping, VDP memory, upload and wire savings |
-| `input` | Keyboard and two port samples, previous masks → levels, edges and release gates | Key map and GPIO for sampling only | Z/A/S H | Per-source masks and polling rate |
 | `initials` | Actions and elapsed time → current or accepted three-byte initials | `scores` character rules, timing and input | Z/A/S C | Editor state, repeat and inactivity handling |
 | `audio` | Owned channel plan, ordered commands → bounded setup, packet bytes and cleanup | `vdp` transport and low-level audio services | Z/A/S C+H | Ownership, peak event burst and UART traffic |
 | `clip` | Wide raster segments → visible endpoints or rejection | Display bounds, no projection | Z; A/S only if needed H | Branches, division and endpoint precision |
@@ -82,7 +84,7 @@ Scores and input can proceed independently of the graphics sequence.
 | 14 · done | Both legacy readers and AGONVEC version 1 reader/writer on 13 + `decimal`. | Host and RUNBIN checked imports, game identity, exact bytes and error handling. Failed reads preserve the table. |
 | 15 · done | MOS score persistence on 14. | Host fault injection and disposable MOS files verified load priority, read-back, backup rotation and recovery. No power-loss guarantee. |
 | 16 · done | MOS ticks, intervals, bounded fixed steps and optional elapsed-window rates. | Host reference sequences and RUNBIN checked wrap, phase, pause, overload and rate counters. Live MOS samples advanced in Fab. |
-| 17 | Both joysticks and keyboard active in parallel by default. Support two fire buttons and game-specific single-button fallback. | Optional interactive device and fire-button detection, no mandatory setup. Verify simultaneous presses, source selection, merging, release gates, repeat and zero/multiple-update frames. |
+| 17 · done | Parallel keyboard and two joystick masks, two fire buttons, optional CLI and interactive selection. Games choose fallback actions. | Host and RUNBIN checked port combinations, ambiguity, edges across zero/multiple updates, gates and repeat. Fab GPIO readings do not establish physical wiring. |
 | 18 | Shared highscore initials editor on 13, 16 and 17. Start at `AAA` with a default 15-second inactivity timeout. | Restart the timer on actual interaction. Automatically accept the current initials on timeout. Check edits, repeat, acceptance and idle input. |
 | 19 | Ordered VDP transport, synchronization and mode lifecycle on 09, with tick handling from 16. | Reproduce submission-only and confirmed paths separately. Verify early flush, drain, timeout, mismatch and cleanup before adding resident traffic. |
 | 20 | Optional resident paths on 19. | Probe busy IDs, partial upload, cleanup, direct fallback and identical expanded drawing including final pen. Keep Z-specific mutable programs local initially. |

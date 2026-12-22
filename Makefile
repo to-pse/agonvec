@@ -33,7 +33,10 @@ endif
 host_dir := build/host/$(CONFIG)$(selection)
 adl_dir := build/adl/$(CONFIG)$(selection)
 sources := $(patsubst $(AGONVEC_ROOT)/%,%,$(AGONVEC_SOURCES))
-host_sources := $(filter-out $(AGONVEC_mos_env_SOURCES) $(AGONVEC_scorestore_SOURCES),$(sources))
+host_sources := $(filter-out $(AGONVEC_mos_env_SOURCES) $(AGONVEC_scorestore_SOURCES) $(AGONVEC_input_SOURCES),$(sources))
+ifneq ($(filter input,$(modules)),)
+host_sources += $(AGONVEC_input_HOST_SOURCES)
+endif
 host_objs := $(addprefix $(host_dir)/,$(host_sources:.c=.o) tests/host/smoke.o)
 adl_objs := $(addprefix $(adl_dir)/,$(addsuffix .o,$(basename $(sources))))
 adl_programs := smoke
@@ -54,6 +57,12 @@ $(adl_dir)/tests/adl/clock16.o: common += -DTEST_CLOCK
 endif
 ifneq ($(filter stats,$(modules)),)
 $(adl_dir)/tests/adl/clock16.o: common += -DTEST_STATS
+endif
+ifneq ($(filter input,$(modules)),)
+adl_programs += input17
+endif
+ifneq ($(filter input_auto,$(modules)),)
+$(adl_dir)/tests/adl/input17.o $(host_dir)/tests/host/input.o: common += -DTEST_INPUT_AUTO
 endif
 ifneq ($(filter plot,$(modules)),)
 adl_programs += plot09
@@ -84,6 +93,20 @@ host: $(host_dir)/smoke
 adl: $(adl_bins)
 test: host
 	$(host_dir)/smoke
+
+ifneq ($(filter input,$(modules)),)
+input_test_objs := $(host_dir)/tests/host/input.o \
+                   $(filter %/src/input.o %/src/input_auto.o %/src/input_cli.o \
+                            %/src/cli.o %/src/decimal.o %/src/benchmark.o,$(host_objs))
+test: test-input
+.PHONY: test-input
+test-input: $(host_dir)/test-input
+	$<
+
+$(host_dir)/test-input: $(input_test_objs)
+	$(HOST_CC) $^ -o $@
+-include $(input_test_objs:.o=.d)
+endif
 
 ifneq ($(filter clock,$(modules)),)
 clock_test_objs := $(host_dir)/tests/host/clock.o $(host_dir)/src/clock.o

@@ -22,6 +22,8 @@ make AGONVEC_MODULES=scorestore test adl        # injected host I/O and store15.
 make AGONVEC_MODULES=clock test adl             # fixed simulation steps
 make AGONVEC_MODULES=stats test adl             # independent frame and step rates
 make AGONVEC_MODULES="clock stats" test adl     # both timing checks in clock16.bin
+make AGONVEC_MODULES=input test adl             # physical masks, edges and repeat
+make AGONVEC_MODULES="input_auto input_cli" test adl  # also selection and CLI
 make AGONVEC_MODULES=decimal test adl           # bounded decimal fields only
 make AGONVEC_MODULES="cli config" test adl      # native resolver integration
 make AGONVEC_MODULES="cli config mos_env" test adl  # also build cli05.bin
@@ -77,6 +79,8 @@ python3 -B tests/adl/check_scorestore.py build/adl/release/decimal-scorecodec-sc
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 python3 -B tests/adl/check_clock.py build/adl/release/clock-stats/clock16.bin \
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
+python3 -B tests/adl/check_input.py build/adl/release/cli-decimal-input-input_auto-input_cli/input17.bin \
+    /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 ```
 
 `bench06` checks profile resolution. `bench07` checks run transitions and
@@ -93,6 +97,8 @@ Run `store15` only through its checker on the disposable SD directory.
 It changes test files through MOS and the host verifies the final bytes.
 `clock16` checks the live MOS counter and synthetic cases for the selected
 timing modules. The host timing tests use synthetic samples only.
+`input17` checks the MOS bitmap and GPIO reads against SDK accessors, then
+uses synthetic masks. The checker supplies the arguments for `input_cli`.
 
 ## Consumer makefile
 
@@ -143,6 +149,14 @@ The host test links the same store source against test-only replacements.
 For [timing](docs/clock.md), `clock` and `stats` each select just their own
 C file. The interval helpers and ADL MOS sampler are header-only and can
 be used without either module.
+
+For [input](docs/input.md), assemble `src/input_adl.asm` with
+`-march=ez80+full`. The host build substitutes `src/input.c`. `input_auto`
+adds the interactive detector to `input`. `input_cli` adds `input`, `cli`
+and `decimal` and enables `AGONVEC_INPUT_CLI` in `AGONVEC_CPPFLAGS`. Use
+the flags consistently in all sources to agree on `av_cli_args` layout.
+The MOS adapter needs `resetJoysticks`, `getJoystickButtons` and
+`mos_getkbmap`. Check these symbols before using a reduced runtime.
 
 The optional [benchmark module](docs/benchmark.md) requires
 `CONFIG=development` before inclusion. Make rejects other profiles. It adds
