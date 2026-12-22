@@ -4,7 +4,7 @@ AGONVEC_ROOT := $(dir $(lastword $(MAKEFILE_LIST)))..
 AGONVEC_CPPFLAGS := -I$(AGONVEC_ROOT)/include
 
 # Register each module with an explicit, root-relative source list.
-AGONVEC_AVAILABLE := benchmark cli config decimal display font mos_env plot text
+AGONVEC_AVAILABLE := benchmark cli config decimal display font mos_env plot scores text
 AGONVEC_benchmark_SOURCES := src/benchmark.c
 AGONVEC_cli_SOURCES := src/cli.c
 AGONVEC_decimal_SOURCES := src/decimal.c
@@ -13,6 +13,7 @@ AGONVEC_display_SOURCES := src/display.c
 AGONVEC_font_SOURCES := src/font.c
 AGONVEC_mos_env_SOURCES := src/mos_env.c src/mos_lookup.asm
 AGONVEC_plot_SOURCES := src/plot.c
+AGONVEC_scores_SOURCES := src/scores.c
 AGONVEC_text_SOURCES := src/text.c
 
 AGONVEC_UNKNOWN := $(filter-out $(AGONVEC_AVAILABLE),$(AGONVEC_MODULES))

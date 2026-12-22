@@ -58,6 +58,9 @@ endif
 ifneq ($(filter text,$(modules)),)
 adl_programs += text12
 endif
+ifneq ($(filter scores,$(modules)),)
+adl_programs += scores13
+endif
 adl_bins := $(addprefix $(adl_dir)/,$(addsuffix .bin,$(adl_programs)))
 
 .PHONY: all host adl test clean
@@ -66,6 +69,18 @@ host: $(host_dir)/smoke
 adl: $(adl_bins)
 test: host
 	$(host_dir)/smoke
+
+ifneq ($(filter scores,$(modules)),)
+scores_test_objs := $(host_dir)/tests/host/scores.o $(host_dir)/src/scores.o
+test: test-scores
+.PHONY: test-scores
+test-scores: $(host_dir)/test-scores
+	$<
+
+$(host_dir)/test-scores: $(scores_test_objs)
+	$(HOST_CC) $^ -o $@
+-include $(scores_test_objs:.o=.d)
+endif
 
 ifneq ($(filter text,$(modules)),)
 text_test_objs := $(addprefix $(host_dir)/,tests/host/text.o src/text.o src/display.o src/font.o src/plot.o)

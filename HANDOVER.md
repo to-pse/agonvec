@@ -1,11 +1,18 @@
 # Development handover
 
 The 0.1.0 development tree provides startup configuration, CLI parsing,
-Development-only benchmark control, direct PLOT output, display geometry
-and vector font data with logical metrics and direct text output.
+Development-only benchmark control, direct PLOT output, display geometry,
+vector font data with logical metrics, direct text output and highscore tables.
 Game integration is pending.
 Read [DESIGN.md](DESIGN.md) for constraints and [ROADMAP.md](ROADMAP.md)
-for the proposed sequence. Next: score table and insertion.
+for the proposed sequence. Next: agree on the versioned score format, then
+implement the legacy readers and a single new writer.
+
+The independent [scores](docs/scores.md) module ranks positive `uint32_t`
+scores in caller storage. Keep equal scores in arrival order. Initials are
+exactly three bytes without a terminator; three spaces are valid. Use only
+the occupied prefix. Insertion checks rank again. `scores13` verifies the
+complete top ten, including high-bit values and storage guards via RUNBIN.
 
 Select [text](docs/text.md) for direct, bounded glyph and line output.
 It adds `display`, `font` and `plot`. Prepare each used height and aspect

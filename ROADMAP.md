@@ -22,9 +22,10 @@ entry is a hypothesis.
 | [`display`](docs/display.md) | Aspect → 640×480 profile, local distances and anchors; config types only | Z/A/S, setup and drawing, both builds | 53 B initialization plus inline operations; 1 B per profile |
 | [`font`](docs/font.md) | Character, height and length → strokes, metrics and aligned origins; inline display anchors only | Z/A/S, setup and drawing, both builds | 240 B code plus inline operations; 426 B constants; 3 B per size |
 | [`text`](docs/text.md) | Prepared size and glyph or byte span → direct PLOT list; adds `display`, `font`, `plot` | Z/A/S, setup and drawing, both builds | 1,155 B code; 16 B per prepared size |
+| [`scores`](docs/scores.md) | Caller storage, initials and score → rank or stable insertion; independent | Z/A/S, score handling, both builds | 624 B code; 5 B per table plus 7 B per place |
 
 These are object or state sizes at `-Oz`, not additive binary forecasts.
-All nine modules have zero mutable static data. Enabling
+All ten modules have zero mutable static data. Enabling
 `benchmark` added 1,063 B to the CLI smoke binary including optional-value
 support and one extra helper. Using only profiles adds no run-controller
 code. See [build selections](BUILD.md) and [run semantics](docs/benchmark.md).
@@ -42,7 +43,6 @@ service does not imply a mandatory runtime package.
 | `clock` | Tick samples and previous phase → elapsed time, due updates and remainder | None for arithmetic; caller reads time | Z/A/S H | Per-clock state, wrap and catch-up cost |
 | `vdp` | Explicit byte spans, video setup and frame boundaries → send, swap, drain, status | MOS/VDP services, clock samples | Z/A/S C+H | Batch size, pending echo, blocking time; no mandatory replay area |
 | `resident` | Owned ID ranges and prepared groups → upload, call, update, release | `vdp`; uses list operations where needed | Z/A/S if beneficial C+H | ID bookkeeping, VDP memory, upload and wire savings |
-| `scores` | Caller table, capacity, initials and score → rank or stable insertion | None | Z/A/S C | Capacity × entry size, bounded shifts |
 | `score_io` | Game identity, paths and table → verified import/save and recovery status | `scores`, `decimal`; isolate MOS file calls from byte codec | Z/A/S C | Staging, validation scratch, worst save stack and SD operations |
 | `input` | Keyboard and two port samples, previous masks → levels, edges and release gates | Key map and GPIO for sampling only | Z/A/S H | Per-source masks and polling rate |
 | `audio` | Owned channel plan, ordered commands → bounded setup, packet bytes and cleanup | `vdp` transport and low-level audio services | Z/A/S C+H | Ownership, peak event burst and UART traffic |
@@ -76,7 +76,7 @@ Scores and input can proceed independently of the graphics sequence.
 | 10 · done | Display geometry and anchors, independent of transport. | Host and ADL emulator checks passed for both aspects, rounding, common origins, bounds and PLOT bytes. |
 | 11 · done | Common font data and logical layout, using 10 for anchors. | All 48 paths matched on host. Host and ADL emulator checks passed for metrics and alignment. Compared ASCII and packed links. |
 | 12 · done | Direct glyph and line output on 09–11. | Host checks matched all paths at both aspects and heights 6…72. RUNBIN checked bytes, dots, pen and rollback. Maximum 102 B per glyph. |
-| 13 | Score table and insertion, independent of graphics. | Configurable capacities, stable ties, nonzero scores, full table and initials validation. No file or eligibility logic. |
+| 13 · done | Independent highscore tables with 1…255 places. | Host reference sequences and RUNBIN top ten passed for stable ties, positive 32-bit scores, eviction, initials and storage bounds. |
 | 14 | Legacy readers and one new writer on 13 + `decimal`. Agree on the versioned format first. | Both legacy fixtures and new round trip; reject bad order, range, counts, truncation where detectable and foreign game identity. No legacy writes. |
 | 15 | MOS score persistence on 14. | Fault-inject short I/O, invalid primary, usable backup or temporary file, failed renames and failed restoration. Verify with disposable target files and bound scratch use. |
 | 16 | Elapsed ticks and bounded step calculation. | Wrap, zero and multiple updates, catch-up cap, pause and retained phase with synthetic samples. No loop or automatic clock polling. |
