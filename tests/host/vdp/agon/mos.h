@@ -5,10 +5,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
-enum { sysvar_gp = 0x37, vdp_pflag_point = 4, vdp_pflag_cursor = 1 };
+enum { sysvar_gp = 0x37, vdp_pflag_point = 4, vdp_pflag_cursor = 1, vdp_pflag_audio = 8 };
 typedef struct {
     uint32_t time;
     uint8_t vdp_pflags, cursorX, cursorY;
+    uint8_t audioChannel, audioSuccess;
 } SYSVAR;
 
 volatile SYSVAR *test_sysvars(void);

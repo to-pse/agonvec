@@ -5,7 +5,7 @@
 #include <agonvec/vdp.h>
 #include <agonvec/mos_clock.h>
 #include <agon/mos.h>
-#ifdef AGONVEC_RESIDENT
+#if defined(AGONVEC_RESIDENT) || defined(AGONVEC_AUDIO)
 #include "vdp_internal.h"
 #endif
 
@@ -99,6 +99,32 @@ bool av_vdp_cursor(av_vdp *vdp, uint8_t *x, uint8_t *y)
     *x = sys_vars->cursorX;
     *y = sys_vars->cursorY;
     return true;
+}
+#endif
+
+#ifdef AGONVEC_AUDIO
+bool av_vdp_audio_request(av_vdp *vdp, const uint8_t *packet, size_t length)
+{
+    if (!av_vdp_drain(vdp)) return false;
+    sys_vars->vdp_pflags &= ~vdp_pflag_audio;
+    av_tick start = av_mos_now();
+    mos_puts((const char *)packet, length, 0);
+    vdp->status = wait_change(&sys_vars->vdp_pflags, vdp_pflag_audio, 0,
+                              vdp_pflag_audio, start);
+    if (vdp->status != AV_VDP_OK) return false;
+    if (sys_vars->audioChannel != packet[3]) {
+        vdp->status = AV_VDP_MISMATCH;
+        return false;
+    }
+    return sys_vars->audioSuccess == 1;
+}
+
+/* Like mode restoration, emergency silence must work after a lost GP.
+ * Never retry the failed block or start another sound. */
+void av_vdp_audio_idle(uint8_t channel)
+{
+    uint8_t idle[] = {23, 0, 0x85, channel, 9};
+    mos_puts((const char *)idle, sizeof idle, 0);
 }
 #endif
 

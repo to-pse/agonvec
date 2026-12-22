@@ -33,7 +33,7 @@ endif
 host_dir := build/host/$(CONFIG)$(selection)
 adl_dir := build/adl/$(CONFIG)$(selection)
 sources := $(patsubst $(AGONVEC_ROOT)/%,%,$(AGONVEC_SOURCES))
-host_sources := $(filter-out $(AGONVEC_mos_env_SOURCES) $(AGONVEC_scorestore_SOURCES) \
+host_sources := $(filter-out $(AGONVEC_audio_SOURCES) $(AGONVEC_mos_env_SOURCES) $(AGONVEC_scorestore_SOURCES) \
                             $(AGONVEC_input_SOURCES) $(AGONVEC_vdp_SOURCES) \
                             $(AGONVEC_resident_SOURCES),$(sources))
 ifneq ($(filter text_resident,$(modules)),)
@@ -100,6 +100,10 @@ endif
 ifneq ($(filter vdp,$(modules)),)
 adl_programs += vdp19
 endif
+ifneq ($(filter audio,$(modules)),)
+adl_programs += audio22
+$(adl_dir)/audio22.bin: test_wrap := --wrap=_mos_puts
+endif
 ifneq ($(filter resident,$(modules)),)
 adl_programs += res20
 $(adl_dir)/res20.bin: test_wrap := --wrap=_mos_puts --wrap=_av_vdp_cursor
@@ -127,7 +131,7 @@ $(host_dir)/test-text21: $(text21_objs)
 endif
 adl_bins := $(addprefix $(adl_dir)/,$(addsuffix .bin,$(adl_programs)))
 
-.PHONY: all host adl test clean inputtest residenttest texttest
+.PHONY: all host adl test clean inputtest residenttest texttest audiotest
 all: host adl
 host: $(host_dir)/smoke
 adl: $(adl_bins)
@@ -137,6 +141,25 @@ test: host
 # Resolve the interactive program's own modules without changing other goals.
 inputtest:
 	$(MAKE) AGONVEC_MODULES="input_auto input_cli" build/adl/$(CONFIG)/inputtest.bin
+
+audiotest:
+	$(MAKE) AGONVEC_MODULES=audio build/adl/$(CONFIG)/audiotest.bin
+
+ifneq ($(filter audio,$(modules)),)
+audiotest_bin := build/adl/$(CONFIG)/audiotest.bin
+$(audiotest_bin): $(adl_dir)/tests/interactive/audiotest.o
+-include $(adl_dir)/tests/interactive/audiotest.d
+
+audio_test_objs := $(addprefix $(host_dir)/,tests/host/audio.o src/audio.o src/vdp.o)
+$(host_dir)/tests/host/audio.o: common += -Itests/host/vdp
+test: test-audio
+.PHONY: test-audio
+test-audio: $(host_dir)/test-audio
+	$<
+$(host_dir)/test-audio: $(audio_test_objs)
+	$(HOST_CC) $^ -o $@
+-include $(audio_test_objs:.o=.d)
+endif
 
 residenttest:
 	$(MAKE) AGONVEC_MODULES=resident build/adl/$(CONFIG)/residenttest.bin
@@ -420,7 +443,7 @@ $(host_dir)/smoke: $(host_objs)
 
 # Only standalone ADL test programs link the SDK startup and runtime.
 $(adl_bins): $(adl_dir)/%.bin: $(adl_dir)/tests/adl/%.o
-$(adl_bins) $(inputtest_bin) $(residenttest_bin) $(texttest_bin): $(adl_objs) $(adl_script) $(ADL_PREFIX)/lib/libagon.a
+$(adl_bins) $(inputtest_bin) $(residenttest_bin) $(texttest_bin) $(audiotest_bin): $(adl_objs) $(adl_script) $(ADL_PREFIX)/lib/libagon.a
 	$(adl_ld) -defsym=RAM_START=0x040000 -defsym=RAM_SIZE=0x070000 \
 	    -defsym=STACKTOP=0x0B0000 -defsym=_has_exit_handler=0 \
 	    -T $(adl_script) --oformat binary -Map=$(@:.bin=.map) \

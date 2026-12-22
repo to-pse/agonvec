@@ -37,9 +37,10 @@ entry is a hypothesis.
 | [`text_fields`](docs/text-fields.md) | Reusable byte spans and padded 32-bit numbers; adds `text` | Z/A/S, both builds | 216 B code, 16 B per field; 325 B code and 25 B per field with resident support |
 | [`text_resident`](docs/text-fields.md#resident-setup) | Relative glyph banks and MOVE/CALL; adds `text_fields` and `resident` | Z/A/S, both builds | 1,307 B code + 62 B constants; 10, 45 or 47 IDs per bank |
 | [`scores_view`](docs/text-fields.md#highscore-page) | Top ten in the current colour; adds `scores` and `text_fields` | Z/A/S, redraw, both builds | 651 B code + 69 B constants; up to 1,968 B output with resident fields |
+| [`audio`](docs/audio.md) | Checked voice plan, envelopes, ordered notes and updates; adds `vdp` | Z/A/S, setup and events, both builds | 2,879 B code + 27 B constants, 201 B transport support; 17 B state + 5 B per voice and ≥15 B wire span |
 
 These are object or state sizes at `-Oz`, not additive binary forecasts.
-All twenty-four modules have zero mutable static data. Enabling
+All twenty-five modules have zero mutable static data. Enabling
 `benchmark` added 1,063 B to the CLI smoke binary including optional-value
 support and one extra helper. Using only profiles adds no run-controller
 code. See [build selections](BUILD.md) and [run semantics](docs/benchmark.md).
@@ -54,7 +55,6 @@ service does not imply a mandatory runtime package.
 
 | Candidate | Caller supplies → mechanism returns or emits | Dependencies | Users / path | Main cost to measure |
 |---|---|---|---|---|
-| `audio` | Owned channel plan, ordered commands → bounded setup, packet bytes and cleanup | `vdp` transport and low-level audio services | Z/A/S C+H | Ownership, peak event burst and UART traffic |
 | `clip` | Wide raster segments → visible endpoints or rejection | Display bounds, no projection | Z; A/S only if needed H | Branches, division and endpoint precision |
 | `project3d` | Bounded camera coordinates and projection parameters → projected points | Optional ez80math; game selects visibility and models | Z only for now H | Transform cost, intermediate ranges, fallback and scratch |
 | `report` | Selected statistics and metadata → bounded rows | Optional `stats`, writer/file adapter | Z first C | Row scratch, integer formatting, storage errors |
@@ -94,7 +94,7 @@ Scores and input can proceed independently of the graphics sequence.
 | 19 · done | Ordered VDP transport, synchronization and mode lifecycle using inline timing from 16. | Host and RUNBIN checked binary spans, early flush, GP wrap, drain, mismatch, bounded timeout and cleanup. Fake VDP lacks point replies and real display output. |
 | 20 · done | Optional resident paths on 19, with explicit ID banks and COPY_REF. | Host and RUNBIN fixtures checked conflicts, partial setup, reverse cleanup, expanded drawing and pen continuation. `residenttest` is ready for manual graphical checks. |
 | 21 · done | Reusable fields, resident glyphs and one direct/resident score layout. | Host and RUNBIN checked expanded geometry, both aspects, decimal limits, table bounds and cleanup. `texttest` is ready for manual comparison including the editor. |
-| 22 | Small audio channel and packet layer on 19. | Verify ownership, failed initialization, mute, retrigger order across catch-up, stop and exit. Check peak traffic together with geometry. |
+| 22 · done | Ordered audio packets and checked channel setup on 19. | Host and RUNBIN checked partial ownership, mute, catch-up order, concurrent sounds, burst and cleanup. `audiotest` is ready for listening checks. |
 | 23 | Integration readiness: pin compatible revisions and exercise the selected paths in small consumer fixtures. | Both builds have bounded memory and clear ownership. Record comparable reference inputs, presentation paths, failure cases and target controls before replacing game code. |
 
 M1 needs working text and recoverable scores as well as a viable direct

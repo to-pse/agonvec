@@ -33,6 +33,8 @@ make residenttest                              # manual graphical comparison
 make AGONVEC_MODULES=scores_view test-text21 adl # direct fields and score page
 make AGONVEC_MODULES="text_resident scores_view" test-text21 adl
 make texttest                                  # manual text and score comparison
+make AGONVEC_MODULES=audio test-audio adl       # audio packets and audio22.bin
+make audiotest                                 # manual sound check
 make AGONVEC_MODULES=decimal test adl           # bounded decimal fields only
 make AGONVEC_MODULES="cli config" test adl      # native resolver integration
 make AGONVEC_MODULES="cli config mos_env" test adl  # also build cli05.bin
@@ -94,6 +96,8 @@ python3 -B tests/adl/check_scoreedit.py build/adl/release/display-font-plot-scor
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 python3 -B tests/adl/check_vdp.py build/adl/release/vdp/vdp19.bin \
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
+python3 -B tests/adl/check_audio.py build/adl/release/audio-vdp/audio22.bin \
+    /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 python3 -B tests/adl/check_resident.py build/adl/release/plot-resident-vdp/res20.bin \
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 python3 -B tests/adl/check_resident.py \
@@ -133,6 +137,12 @@ expanded glyph programs. Resident selections use the same test-only
 wrapping strategy as `res20`. `make texttest` builds the separate
 [visual check](docs/text-fields.md#visual-check) at
 `build/adl/release/texttest.bin`. Use `RUNBIN texttest.bin` in graphical Fab.
+
+`audio22` captures MOS output, supplies audio replies and forwards GP
+requests to Fab CLI. For the [listening test](docs/audio.md#interactive-check)
+use `make audiotest` and `RUNBIN audiotest.bin` in graphical Fab.
+The unwrapped binary is `build/adl/release/audiotest.bin` (`development`
+with `CONFIG=development`).
 
 The separate [interactive input test](docs/input.md#interactive-test) builds
 `build/adl/release/inputtest.bin` with `make inputtest`. Copy it to the
@@ -199,6 +209,9 @@ The host fixture substitutes MOS and links `plot` to exercise early flush.
 
 [Resident lists](docs/resident.md) add `plot`, `vdp` and a private bounded
 cursor query. Apply `AGONVEC_CPPFLAGS` to all sources for this selection.
+
+[Audio](docs/audio.md) adds `vdp` and enables its bounded setup reply
+path with `AGONVEC_AUDIO`. Use the manifest flags for both sources.
 
 For [timing](docs/clock.md), `clock` and `stats` each select just their own
 C file. The interval helpers and ADL MOS sampler are header-only and can

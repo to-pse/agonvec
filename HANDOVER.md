@@ -5,10 +5,19 @@ Development-only benchmark control, direct PLOT output, display geometry,
 vector font data with logical metrics, direct text output, highscore tables,
 an in-memory highscore file codec, MOS score persistence, timing, input,
 a highscore initials editor, ordered VDP transport, resident lists,
-text fields, resident glyphs and a shared score page.
+text fields, resident glyphs, a shared score page and VDP audio.
 Game integration is pending.
 Read [DESIGN.md](DESIGN.md) for constraints and [ROADMAP.md](ROADMAP.md)
-for the proposed sequence. Next: a small audio channel and packet layer (22).
+for the proposed sequence. Next: integration readiness and consumer fixtures (23).
+
+[Audio](docs/audio.md) needs only `vdp`. Reserve distinct physical
+channels, use plan indices for live commands, and configure envelopes
+before playback. Flush at event boundaries even without rendering.
+Release the confirmed prefix on partial failure. Command 9 idles a
+Console-8 voice; ENABLE is not an ownership probe. `audio22` uses
+simulated audio replies and real GP. For the pending listening check,
+`make audiotest` builds `build/adl/release/audiotest.bin` for channels
+4…8. Try C, F, V, 9 and M; Esc silences the channels and returns to MOS.
 
 [Text fields and score pages](docs/text-fields.md): `text_fields` is
 direct by default. Select `text_resident` for optional digit, core or
