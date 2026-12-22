@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  * Legacy grammars from AGONOIDS and AGONZONE src/highscore.c. */
 #include <agonvec/scorecodec.h>
+#include "scorecodec_internal.h"
 #include <agonvec/decimal.h>
 #include <string.h>
 
@@ -65,6 +66,7 @@ static av_scorecodec_result rows(av_scores *table, const char *start, const char
             ++n;
         }
         if (counted && n != limit) return AV_SCORECODEC_INVALID_DATA;
+        if (!table) return AV_SCORECODEC_OK;  /* Inspection stops before replay. */
         if (dest || !n) {
             table->count = n;
             return AV_SCORECODEC_OK;
@@ -73,19 +75,29 @@ static av_scorecodec_result rows(av_scores *table, const char *start, const char
     }
 }
 
+#ifdef AGONVEC_SCORESTORE
+av_scorecodec_result av_scorecodec_read(av_scores *table, const char *game,
+                                       const char *data, size_t length,
+                                       av_score_format *format, uint8_t capacity)
+#else
 av_scorecodec_result av_scorecodec_decode(av_scores *table, const char *game,
                                          const char *data, size_t length,
                                          av_score_format *format)
+#endif
 {
-    if (!table || !game || !data || length > PTRDIFF_MAX) return AV_SCORECODEC_BAD_ARGUMENT;
+#ifndef AGONVEC_SCORESTORE
+    const uint8_t capacity = 0;
+#endif
+    if ((!table && !capacity) || !game || !data || length > PTRDIFF_MAX)
+        return AV_SCORECODEC_BAD_ARGUMENT;
     size_t id = game_length(game, AV_SCORECODEC_GAME_MAX + 1, '\0');
     if (!id) return AV_SCORECODEC_BAD_ARGUMENT;
-    if (!table->entries || !table->capacity || table->count > table->capacity)
+    if (table && (!table->entries || !table->capacity || table->count > table->capacity))
         return AV_SCORECODEC_INVALID_TABLE;
 
     av_score_format kind;
     const char *p = data, *end = data + length;
-    uint8_t limit = table->capacity;
+    uint8_t limit = table ? table->capacity : capacity;
     if (length >= HEADER_SIZE && !memcmp(data, HEADER, HEADER_SIZE)) {
         kind = AV_SCORE_FORMAT_AGONVEC;
         p += HEADER_SIZE;
@@ -115,6 +127,21 @@ av_scorecodec_result av_scorecodec_decode(av_scores *table, const char *game,
     if (result == AV_SCORECODEC_OK && format) *format = kind;
     return result;
 }
+
+#ifdef AGONVEC_SCORESTORE
+av_scorecodec_result av_scorecodec_decode(av_scores *table, const char *game,
+                                         const char *data, size_t length,
+                                         av_score_format *format)
+{
+    return av_scorecodec_read(table, game, data, length, format, 0);
+}
+
+size_t av_scorecodec_bound(const char *game, uint8_t capacity)
+{
+    size_t id = game_length(game, AV_SCORECODEC_GAME_MAX + 1, '\0');
+    return id ? AV_SCORECODEC_BUFFER_SIZE(capacity) - AV_SCORECODEC_GAME_MAX + id : 0;
+}
+#endif
 
 /* Use the output itself as digit scratch, then reverse just this field. */
 static char *put_number(char *p, const char *end, uint32_t value)

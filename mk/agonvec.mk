@@ -4,7 +4,7 @@ AGONVEC_ROOT := $(dir $(lastword $(MAKEFILE_LIST)))..
 AGONVEC_CPPFLAGS := -I$(AGONVEC_ROOT)/include
 
 # Register each module with an explicit, root-relative source list.
-AGONVEC_AVAILABLE := benchmark cli config decimal display font mos_env plot scorecodec scores text
+AGONVEC_AVAILABLE := benchmark cli config decimal display font mos_env plot scorecodec scores scorestore text
 AGONVEC_benchmark_SOURCES := src/benchmark.c
 AGONVEC_cli_SOURCES := src/cli.c
 AGONVEC_decimal_SOURCES := src/decimal.c
@@ -15,6 +15,7 @@ AGONVEC_mos_env_SOURCES := src/mos_env.c src/mos_lookup.asm
 AGONVEC_plot_SOURCES := src/plot.c
 AGONVEC_scorecodec_SOURCES := src/scorecodec.c
 AGONVEC_scores_SOURCES := src/scores.c
+AGONVEC_scorestore_SOURCES := src/scorestore.c
 AGONVEC_text_SOURCES := src/text.c
 
 AGONVEC_UNKNOWN := $(filter-out $(AGONVEC_AVAILABLE),$(AGONVEC_MODULES))
@@ -23,6 +24,10 @@ $(error Unknown agonvec module(s): $(AGONVEC_UNKNOWN))
 endif
 
 AGONVEC_SELECTED := $(sort $(AGONVEC_MODULES))
+ifneq ($(filter scorestore,$(AGONVEC_SELECTED)),)
+AGONVEC_SELECTED := $(sort $(AGONVEC_SELECTED) scorecodec)
+AGONVEC_CPPFLAGS += -DAGONVEC_SCORESTORE=1
+endif
 ifneq ($(filter scorecodec,$(AGONVEC_SELECTED)),)
 AGONVEC_SELECTED := $(sort $(AGONVEC_SELECTED) decimal scores)
 endif

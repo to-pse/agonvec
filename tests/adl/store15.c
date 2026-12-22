@@ -1,0 +1,61 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#include <agonvec/scorestore.h>
+#include <agon/mos.h>
+
+_Static_assert(sizeof(av_scorestore) == 18 && sizeof(FIL) == 36, "ADL store sizes");
+_Static_assert(sizeof(av_scorestore_result) == 1, "ADL result size");
+
+/* Run only via check_scorestore.py, on its disposable SD image. */
+static char work[190];
+static av_score_entry rows[10];
+#define STORE(name, game, ext) \
+    {game, "/" name ext, "/" name ".bak", "/" name ".tmp", work + 1, 188}
+
+static const char *run(void)
+{
+    static const av_scorestore zone = STORE("z15", "AGONZONE", ".hi");
+    static const av_scorestore oids = STORE("a15", "AGONOIDS", ".his");
+    static const av_scorestore broken = STORE("b15", "AGONZONE", ".hi");
+    static const av_scorestore missing = STORE("m15", "AGONZONE", ".hi");
+    static const av_scorestore large = STORE("l15", "AGONZONE", ".hi");
+    av_scores t;
+    av_score_format format;
+    work[0] = work[189] = '!';
+    if (!av_scores_init(&t, rows, 10)) return "init";
+    if (av_scorestore_load(&zone, &t, &format) != AV_SCORESTORE_PRIMARY ||
+        format != AV_SCORE_FORMAT_AGONZONE || t.count != 1 || rows[0].score != 123)
+        return "legacy zone";
+    if (ffs_rename(zone.primary, zone.backup) != FR_EXIST ||
+        ffs_unlink(missing.primary) != FR_NO_FILE) return "FatFS results";
+    if (av_scores_insert(&t, UINT32_MAX, " A ") != 0 ||
+        av_scorestore_save(&zone, &t) != AV_SCORESTORE_OK) return "rotate";
+    if (!av_scores_init(&t, rows, 10) ||
+        av_scorestore_load(&zone, &t, &format) != AV_SCORESTORE_PRIMARY ||
+        format != AV_SCORE_FORMAT_AGONVEC || t.count != 2 || rows[0].score != UINT32_MAX ||
+        rows[1].score != 123) return "reload";
+    if (av_scorestore_load(&oids, &t, &format) != AV_SCORESTORE_TEMPORARY ||
+        format != AV_SCORE_FORMAT_AGONOIDS || t.count != 1 || rows[0].score != 456 ||
+        av_scorestore_save(&oids, &t) != AV_SCORESTORE_OK) return "protect";
+    if (av_scorestore_load(&broken, &t, NULL) != AV_SCORESTORE_BACKUP ||
+        rows[0].score != 789 || av_scorestore_save(&broken, &t) != AV_SCORESTORE_OK)
+        return "invalid primary";
+    if (av_scorestore_load(&missing, &t, &format) != AV_SCORESTORE_BACKUP ||
+        format != AV_SCORE_FORMAT_AGONVEC || rows[0].score != 321) return "missing primary";
+    if (av_scorestore_load(&large, &t, &format) != AV_SCORESTORE_INVALID ||
+        t.count != 1 || rows[0].score != 321) return "excess";
+    if (ffs_unlink(large.primary) != FR_OK ||
+        ffs_rename("/fit15.hi", large.primary) != FR_OK ||
+        av_scorestore_load(&large, &t, NULL) != AV_SCORESTORE_PRIMARY ||
+        t.count != 10 || rows[9].score != UINT32_MAX ||
+        av_scorestore_save(&large, &t) != AV_SCORESTORE_OK) return "full buffer";
+    return work[0] == '!' && work[189] == '!' ? NULL : "guard";
+}
+
+int main(void)
+{
+    const char *failure = run();
+    mos_putstring("store15: ");
+    mos_putstring(failure ? failure : "OK");
+    mos_putstring("\r\n");
+    return failure != NULL;
+}

@@ -33,7 +33,7 @@ endif
 host_dir := build/host/$(CONFIG)$(selection)
 adl_dir := build/adl/$(CONFIG)$(selection)
 sources := $(patsubst $(AGONVEC_ROOT)/%,%,$(AGONVEC_SOURCES))
-host_sources := $(filter-out $(AGONVEC_mos_env_SOURCES),$(sources))
+host_sources := $(filter-out $(AGONVEC_mos_env_SOURCES) $(AGONVEC_scorestore_SOURCES),$(sources))
 host_objs := $(addprefix $(host_dir)/,$(host_sources:.c=.o) tests/host/smoke.o)
 adl_objs := $(addprefix $(adl_dir)/,$(addsuffix .o,$(basename $(sources))))
 adl_programs := smoke
@@ -64,6 +64,9 @@ endif
 ifneq ($(filter scorecodec,$(modules)),)
 adl_programs += codec14
 endif
+ifneq ($(filter scorestore,$(modules)),)
+adl_programs += store15
+endif
 adl_bins := $(addprefix $(adl_dir)/,$(addsuffix .bin,$(adl_programs)))
 
 .PHONY: all host adl test clean
@@ -72,6 +75,19 @@ host: $(host_dir)/smoke
 adl: $(adl_bins)
 test: host
 	$(host_dir)/smoke
+
+ifneq ($(filter scorestore,$(modules)),)
+store_test_objs := $(addprefix $(host_dir)/,tests/host/scorestore.o src/scorestore.o src/scorecodec.o src/scores.o src/decimal.o)
+$(host_dir)/src/scorestore.o $(host_dir)/tests/host/scorestore.o: common += -Itests/host/store
+test: test-scorestore
+.PHONY: test-scorestore
+test-scorestore: $(host_dir)/test-scorestore
+	$<
+
+$(host_dir)/test-scorestore: $(store_test_objs)
+	$(HOST_CC) $^ -o $@
+-include $(store_test_objs:.o=.d)
+endif
 
 ifneq ($(filter scorecodec,$(modules)),)
 codec_test_objs := $(addprefix $(host_dir)/,tests/host/scorecodec.o src/scorecodec.o src/scores.o src/decimal.o)

@@ -2,11 +2,19 @@
 
 The 0.1.0 development tree provides startup configuration, CLI parsing,
 Development-only benchmark control, direct PLOT output, display geometry,
-vector font data with logical metrics, direct text output, highscore tables
-and an in-memory highscore file codec.
+vector font data with logical metrics, direct text output, highscore tables,
+an in-memory highscore file codec and MOS score persistence.
 Game integration is pending.
 Read [DESIGN.md](DESIGN.md) for constraints and [ROADMAP.md](ROADMAP.md)
-for the proposed sequence. Next: MOS score persistence and recovery.
+for the proposed sequence. Next: timebase and bounded timing (16).
+
+[scorestore](docs/scorestore.md) loads primary, backup, then temporary
+without changing files. A save rechecks all copies, protects a sole valid
+temporary file, verifies the new bytes and rotates. Only `AV_SCORESTORE_OK`
+means saved; preserve unsaved RAM scores on failure. Select the module via
+the manifest to enable codec inspection. `store15` uses a disposable Fab SD
+and checks the resulting files. The target needs the MOS 3 FatFS wrappers;
+check their availability before using a reduced runtime.
 
 [scorecodec](docs/scorecodec.md) reads both legacy formats and writes only
 `AGONVEC-HIGHSCORES-1`. Supply the exact game ID and a complete, immutable

@@ -18,6 +18,7 @@ make AGONVEC_MODULES="font display plot" test adl  # also check cell positioning
 make AGONVEC_MODULES=text test adl              # direct vector text and text12.bin
 make AGONVEC_MODULES=scores test adl            # in-memory ranking and scores13.bin
 make AGONVEC_MODULES=scorecodec test adl        # file formats and codec14.bin
+make AGONVEC_MODULES=scorestore test adl        # injected host I/O and store15.bin
 make AGONVEC_MODULES=decimal test adl           # bounded decimal fields only
 make AGONVEC_MODULES="cli config" test adl      # native resolver integration
 make AGONVEC_MODULES="cli config mos_env" test adl  # also build cli05.bin
@@ -69,6 +70,8 @@ python3 -B tests/adl/check_scores.py build/adl/release/scores/scores13.bin \
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 python3 -B tests/adl/check_scorecodec.py build/adl/release/decimal-scorecodec-scores/codec14.bin \
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
+python3 -B tests/adl/check_scorestore.py build/adl/release/decimal-scorecodec-scores-scorestore/store15.bin \
+    /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 ```
 
 `bench06` checks profile resolution. `bench07` checks run transitions and
@@ -81,6 +84,8 @@ selected it also checks the exact command bytes for a square in each aspect.
 `scores13` checks top-ten order, ties, 32-bit boundaries and storage guards.
 `codec14` imports both legacy formats and checks exact version 1 bytes,
 round trips and rejection paths in memory.
+Run `store15` only through its checker on the disposable SD directory.
+It changes test files through MOS and the host verifies the final bytes.
 
 ## Consumer makefile
 
@@ -122,6 +127,11 @@ either profile. The caller supplies the entry array.
 
 The [highscore codec](docs/scorecodec.md) selects `src/scorecodec.c` and
 adds `scores` and `decimal` once in either profile.
+
+The [MOS score store](docs/scorestore.md) adds `scorecodec` and enables
+its private inspection path with `AGONVEC_SCORESTORE`. Apply the manifest's
+`AGONVEC_CPPFLAGS` to all sources. Use MOS 3 FatFS services on the target.
+The host test links the same store source against test-only replacements.
 
 The optional [benchmark module](docs/benchmark.md) requires
 `CONFIG=development` before inclusion. Make rejects other profiles. It adds

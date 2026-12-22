@@ -24,9 +24,10 @@ entry is a hypothesis.
 | [`text`](docs/text.md) | Prepared size and glyph or byte span → direct PLOT list; adds `display`, `font`, `plot` | Z/A/S, setup and drawing, both builds | 1,155 B code; 16 B per prepared size |
 | [`scores`](docs/scores.md) | Caller storage, initials and score → rank or stable insertion; independent | Z/A/S, score handling, both builds | 624 B code; 5 B per table plus 7 B per place |
 | [`scorecodec`](docs/scorecodec.md) | Game ID and byte span ↔ table; adds `scores`, `decimal` | Z/A/S, load and save, both builds | 1,850 B code + 73 B constants; caller buffer |
+| [`scorestore`](docs/scorestore.md) | Paths, game ID, table and work span → load source or save status; adds `scorecodec`, uses MOS 3 FatFS | Z/A/S, load and save, both builds | 1,549 B code + 6 B constants; 1,911 B linked increase over codec alone |
 
 These are object or state sizes at `-Oz`, not additive binary forecasts.
-All eleven modules have zero mutable static data. Enabling
+All twelve modules have zero mutable static data. Enabling
 `benchmark` added 1,063 B to the CLI smoke binary including optional-value
 support and one extra helper. Using only profiles adds no run-controller
 code. See [build selections](BUILD.md) and [run semantics](docs/benchmark.md).
@@ -44,8 +45,8 @@ service does not imply a mandatory runtime package.
 | `clock` | Tick samples and previous phase → elapsed time, due updates and remainder | None for arithmetic; caller reads time | Z/A/S H | Per-clock state, wrap and catch-up cost |
 | `vdp` | Explicit byte spans, video setup and frame boundaries → send, swap, drain, status | MOS/VDP services, clock samples | Z/A/S C+H | Batch size, pending echo, blocking time; no mandatory replay area |
 | `resident` | Owned ID ranges and prepared groups → upload, call, update, release | `vdp`; uses list operations where needed | Z/A/S if beneficial C+H | ID bookkeeping, VDP memory, upload and wire savings |
-| `score_io` | Game identity, paths and table → verified import/save and recovery status | `scorecodec`; isolate MOS file calls from byte codec | Z/A/S C | Staging, validation scratch, worst save stack and SD operations |
 | `input` | Keyboard and two port samples, previous masks → levels, edges and release gates | Key map and GPIO for sampling only | Z/A/S H | Per-source masks and polling rate |
+| `initials` | Actions and elapsed time → current or accepted three-byte initials | `scores` character rules, timing and input | Z/A/S C | Editor state, repeat and inactivity handling |
 | `audio` | Owned channel plan, ordered commands → bounded setup, packet bytes and cleanup | `vdp` transport and low-level audio services | Z/A/S C+H | Ownership, peak event burst and UART traffic |
 | `clip` | Wide raster segments → visible endpoints or rejection | Display bounds, no projection | Z; A/S only if needed H | Branches, division and endpoint precision |
 | `project3d` | Bounded camera coordinates and projection parameters → projected points | Optional ez80math; game selects visibility and models | Z only for now H | Transform cost, intermediate ranges, fallback and scratch |
@@ -79,14 +80,15 @@ Scores and input can proceed independently of the graphics sequence.
 | 12 · done | Direct glyph and line output on 09–11. | Host checks matched all paths at both aspects and heights 6…72. RUNBIN checked bytes, dots, pen and rollback. Maximum 102 B per glyph. |
 | 13 · done | Independent highscore tables with 1…255 places. | Host reference sequences and RUNBIN top ten passed for stable ties, positive 32-bit scores, eviction, initials and storage bounds. |
 | 14 · done | Both legacy readers and AGONVEC version 1 reader/writer on 13 + `decimal`. | Host and RUNBIN checked imports, game identity, exact bytes and error handling. Failed reads preserve the table. |
-| 15 | MOS score persistence on 14. | Fault-inject short I/O, invalid primary, usable backup or temporary file, failed renames and failed restoration. Verify with disposable target files and bound scratch use. |
-| 16 | Elapsed ticks and bounded step calculation. | Wrap, zero and multiple updates, catch-up cap, pause and retained phase with synthetic samples. No loop or automatic clock polling. |
-| 17 | Keyboard and two independent joystick sources. | Verify simultaneous presses, both fire bits where supported, A port selection, Z merged input, release gates, repeat and zero/multiple-update frames. |
-| 18 | Ordered VDP transport and mode lifecycle on 09, with tick handling from 16. | Reproduce submission-only and confirmed paths separately. Verify early flush, drain, timeout, mismatch and cleanup before adding resident traffic. |
-| 19 | Optional resident paths on 18. | Probe busy IDs, partial upload, cleanup, direct fallback and identical expanded drawing including final pen. Keep Z-specific mutable programs local initially. |
-| 20 | Bind text from 12 to 19; exercise score-page and initials layouts using 13 and 17. | Compare direct and resident text, changed digits, selection marker and large pages. Keep game-specific idle behavior and HUD caches. |
-| 21 | Small audio channel and packet layer on 18. | Verify ownership, failed initialization, mute, retrigger order across catch-up, stop and exit. Check peak traffic together with geometry. |
-| 22 | Integration readiness: pin compatible revisions and exercise the selected paths in small consumer fixtures. | Both builds have bounded memory and clear ownership. Record comparable reference inputs, presentation paths, failure cases and target controls before replacing game code. |
+| 15 · done | MOS score persistence on 14. | Host fault injection and disposable MOS files verified load priority, read-back, backup rotation and recovery. No power-loss guarantee. |
+| 16 | Timebase, elapsed ticks and bounded step calculation. | Wrap, zero and multiple updates, catch-up cap, pause and retained phase with synthetic samples. No loop or automatic clock polling. |
+| 17 | Both joysticks and keyboard active in parallel by default. Support two fire buttons and game-specific single-button fallback. | Optional interactive device and fire-button detection, no mandatory setup. Verify simultaneous presses, source selection, merging, release gates, repeat and zero/multiple-update frames. |
+| 18 | Shared highscore initials editor on 13, 16 and 17. Start at `AAA` with a default 15-second inactivity timeout. | Restart the timer on actual interaction. Automatically accept the current initials on timeout. Check edits, repeat, acceptance and idle input. |
+| 19 | Ordered VDP transport, synchronization and mode lifecycle on 09, with tick handling from 16. | Reproduce submission-only and confirmed paths separately. Verify early flush, drain, timeout, mismatch and cleanup before adding resident traffic. |
+| 20 | Optional resident paths on 19. | Probe busy IDs, partial upload, cleanup, direct fallback and identical expanded drawing including final pen. Keep Z-specific mutable programs local initially. |
+| 21 | Bind text from 12 to 20; exercise score-page and initials layouts using 13 and 18. | Compare direct and resident text, changed digits, selection marker and large pages. Keep game-specific presentation and HUD caches. |
+| 22 | Small audio channel and packet layer on 19. | Verify ownership, failed initialization, mute, retrigger order across catch-up, stop and exit. Check peak traffic together with geometry. |
+| 23 | Integration readiness: pin compatible revisions and exercise the selected paths in small consumer fixtures. | Both builds have bounded memory and clear ownership. Record comparable reference inputs, presentation paths, failure cases and target controls before replacing game code. |
 
 M1 needs working text and recoverable scores as well as a viable direct
 and resident path. It does **not** require a universal renderer or a new
@@ -102,56 +104,56 @@ Z already has both aspects, direct and resident references, a comparable
 runtime subset, confirmed-frame tests and separate builds. It can expose
 transport or layout mistakes without changing a 2D world's dimensions.
 
-1. **23 — Freeze controls and connect startup.** Pin the three libraries as
+1. **24 — Freeze controls and connect startup.** Pin the three libraries as
    needed. Verify the runtime link separately from CLI/config adoption.
    Adapt Development profiles and existing suite checks. Preserve normal
    Release session statistics. Cap the simulation batch by the remaining
    budget and credit only actual updates, including a partial final batch.
-2. **24 — Replace the drawing boundary.** Compare direct output first, then
+2. **25 — Replace the drawing boundary.** Compare direct output first, then
    transport, residency and the existing model programs in small changes.
    Check Z's stationary reference in both aspects, early sends, busy IDs
    and failed confirmations. Leave projection specialized unless a measured
    `clip` or `project3d` extraction passes its own equivalence check.
-3. **25 — Adopt common text, scores, input and sound one boundary at a
+3. **26 — Adopt common text, scores, input and sound one boundary at a
    time.** Preserve HUD cells, overlays, initials, entry gating, audio
    timing and demo behavior. Check seeded PLAY and the existing session
    output. Remove superseded code at each accepted boundary.
-4. **26 — Accept Z.** Compare both builds, both aspects, direct/resident
+4. **27 — Accept Z.** Compare both builds, both aspects, direct/resident
    equivalence, simulation and input hashes, confirmed windows, traffic,
    longest frames, stack and binary deltas against matching controls.
 
 ### M3 — Integrate AGONOIDS
 
-1. **27 — Capture a matching 0.2.1 control.** Preserve 4:3 wave 1 and wave
+1. **28 — Capture a matching 0.2.1 control.** Preserve 4:3 wave 1 and wave
    10 workloads before edits. Older renderer timings are not a substitute.
    Adopt common CLI and scores before switching runtime: remove the old
    score conversion and duplicate helpers. Check the link separately.
    Move fixed-tick benchmark controls to Development only.
-2. **28 — Migrate at 4:3.** Replace direct packing, owned resident paths,
+2. **29 — Migrate at 4:3.** Replace direct packing, owned resident paths,
    text, input and audio incrementally. Preserve precomputed angles, Q8
    rounding, HUD, selected port, collision behavior and submission semantics.
    Evaluate a different completion strategy only as a separate experiment.
-3. **29 — Validate widescreen separately.** Decide logical width and seam
+3. **30 — Validate widescreen separately.** Decide logical width and seam
    rules first. Update world, collision and autopilot bounds consistently;
    verify local shapes, anchors, extreme HUD counts, wrapping and a separate
    wide reference. Recheck the 4:3 control. Remove obsolete paths.
 
 ### M4 — Consolidate and prepare releases
 
-**30.** Reconcile only the duplication still demonstrated by both migrations.
+**31.** Reconcile only the duplication still demonstrated by both migrations.
 Decide whether optional statistics, reporting or a small measurement adapter
 earn a common home. Keep submission and confirmation labels distinct.
 Defer shared CSV schemas, histogram suites, renderer comparisons and replay
 tools until needed; retain working game-local reports meanwhile.
 
-**31.** Verify selected and excluded modules, dependency revisions, map
+**32.** Verify selected and excluded modules, dependency revisions, map
 contents, reproducible clean builds, stack margins and game acceptance on
 matching targets. Prepare versioned source snapshots and build instructions
 for each library and consumer. Release preparation is separate from publishing.
 
 ### M5 — Validate a third consumer (provisional)
 
-**32.** Start with a small 2D selection and one visible terrain strip.
+**33.** Start with a small 2D selection and one visible terrain strip.
 Check clipping, seams, fractional horizontal motion, distinct layer speeds,
 input with separate actions and worst-case wire traffic. Compare with Z's
 cyclic panorama before extracting any strip arithmetic. Add no camera,
@@ -160,9 +162,7 @@ layer graph, terrain generator or particle engine on speculation.
 ## Decisions still open
 
 - **Before text adoption:** select sizes and prepared captions per consumer.
-- **Before 15:** decide how to stage, verify and recover files after failed
-  replacement. Preserve readable originals and migrate on regular save only.
-- **Before 17–21:** verify second-button availability on target hardware;
+- **Before 17–22:** verify second-button availability on target hardware;
   determine ID ranges, upload budgets, audio channel plans and acceptable
   fallback per consumer. A header bit alone is not a hardware guarantee.
 - **Before each migration:** choose reference locks, audio and autopilot
