@@ -18,9 +18,10 @@ entry is a hypothesis.
 | `config` | Parsed settings, optional profile and injected reader → snapshot; independent | Z/A/S, startup, both | 1,017 B code + 225 B constants; 45 B snapshot |
 | `mos_env` | Name and bounded buffer → value and status; MOS 3+ adapter | Z/A/S as needed, startup, both | 625 B code including lookup bridge |
 | `benchmark` | Consumer profile table → effective parameters; optional inline fixed-step state; adds `cli` and `decimal` | Z/A and possibly S, Development only; resolution cold, counting hot | 903 B code + 121 B constants for resolver and options; 9 B per run |
+| [`plot`](docs/plot.md) | Caller span and points → bounded absolute/relative PLOT groups; independent | Z/A/S, drawing, both builds | 520 B code; 16 B per writer plus caller buffer |
 
 These are object or state sizes at `-Oz`, not additive binary forecasts.
-All five objects or object groups have zero mutable static data. Enabling
+All six modules have zero mutable static data. Enabling
 `benchmark` added 1,063 B to the CLI smoke binary including optional-value
 support and one extra helper. Using only profiles adds no run-controller
 code. See [build selections](BUILD.md) and [run semantics](docs/benchmark.md).
@@ -35,7 +36,6 @@ service does not imply a mandatory runtime package.
 
 | Candidate | Caller supplies → mechanism returns or emits | Dependencies | Users / path | Main cost to measure |
 |---|---|---|---|---|
-| `plot` | Destination span, pen and ordered points → whole PLOT groups or no-space result; direct absolute and relative paths | None | Z/A/S H | Caller list, pen state, instructions per edge, bytes per path |
 | `display` | Raster and aspect → anchors, local offsets, clip bounds | Typed settings, no resolver link | Z/A/S C+H | Small profile, rounding and per-point cost |
 | `font` | Selected constant strokes, size and string → glyphs, advances, width and aligned origins | None for metrics | Z/A/S C+H | Constant tables and lookups; no upload or frame buffer |
 | `text` | Positioned glyphs → relative strokes, direct captions or upload bytes | `font`, `plot`, `display`; residency optional | Z/A/S C+H | Worst glyph, setup work and repeated HUD traffic |
@@ -72,7 +72,7 @@ Scores and input can proceed independently of the graphics sequence.
 
 | Order | Work and prerequisite | Exit check |
 |---|---|---|
-| **09** | **Bounded display-list writer and direct PLOT primitives.** No device I/O. Use the existing six-byte encoding and a caller span. | Compare exact bytes against both games for MOVE, DRAW, relative paths and pen continuation. Exercise exact fit, short buffer, retry after flush and signed coordinates. Check ADL cost against direct packing. |
+| 09 · done | Bounded display-list writer and direct PLOT primitives. | Host and ADL emulator checks passed for reference bytes, signed limits, capacity, reuse and pen tracking. ADL packing costs compared statically. |
 | 10 | Display geometry and anchors, independent of transport. | Both aspects on the same raster; test negative offsets, edges, shared origins and rounding without drift. No world-size decision. |
 | 11 | Common font data and layout, using 10 for aspect-aware positioning. | Compare every shared character by identity, A punctuation, spaces, fallback, empty text, all used sizes, width and horizontal/vertical anchors. Compare constant footprints. |
 | 12 | Glyph and caption emission on 09–11. | Match direct expanded strokes, large dots, pen and alignment for title, HUD and score examples. Bound worst-case output; no per-frame font conversion requirement. |

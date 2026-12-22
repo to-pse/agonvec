@@ -46,6 +46,9 @@ endif
 ifneq ($(filter benchmark,$(modules)),)
 adl_programs += bench06 bench07
 endif
+ifneq ($(filter plot,$(modules)),)
+adl_programs += plot09
+endif
 adl_bins := $(addprefix $(adl_dir)/,$(addsuffix .bin,$(adl_programs)))
 
 .PHONY: all host adl test clean
@@ -54,6 +57,18 @@ host: $(host_dir)/smoke
 adl: $(adl_bins)
 test: host
 	$(host_dir)/smoke
+
+ifneq ($(filter plot,$(modules)),)
+plot_test_objs := $(host_dir)/tests/host/plot.o $(host_dir)/src/plot.o
+test: test-plot
+.PHONY: test-plot
+test-plot: $(host_dir)/test-plot
+	$<
+
+$(host_dir)/test-plot: $(plot_test_objs)
+	$(HOST_CC) $^ -o $@
+-include $(plot_test_objs:.o=.d)
+endif
 
 ifneq ($(filter decimal,$(modules)),)
 decimal_test_objs := $(host_dir)/tests/host/decimal.o $(host_dir)/src/decimal.o

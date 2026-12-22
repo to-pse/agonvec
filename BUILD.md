@@ -10,6 +10,7 @@ make test                        # run smoke and selected module tests
 make adl                         # build the MOS program and link map
 make -j2                         # both builds, release by default
 make CONFIG=development test adl
+make AGONVEC_MODULES=plot test adl              # direct PLOT lists and plot09.bin
 make AGONVEC_MODULES=decimal test adl           # bounded decimal fields only
 make AGONVEC_MODULES="cli config" test adl      # native resolver integration
 make AGONVEC_MODULES="cli config mos_env" test adl  # also build cli05.bin
@@ -47,10 +48,13 @@ python3 -B tests/adl/check_benchmark.py build/adl/development/benchmark-cli-deci
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 python3 -B tests/adl/check_benchmark.py build/adl/development/benchmark-cli-decimal/bench07.bin \
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
+python3 -B tests/adl/check_plot.py build/adl/release/plot/plot09.bin \
+    /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 ```
 
 `bench06` checks profile resolution. `bench07` checks run transitions and
 the final increments near 24- and 32-bit limits using prepared counters.
+`plot09` checks command bytes, capacity failures and pen tracking in memory.
 
 ## Consumer makefile
 
@@ -71,6 +75,9 @@ and the SDK include directory). The fragment defaults to headers only.
 Unknown names stop Make. The fragment adds no build rules, toolchain,
 libraries or linker options. The application compiles the chosen sources
 and owns the final link.
+
+The independent [PLOT writer](docs/plot.md) selects only `src/plot.c` in
+either profile. It requires no device or transport services.
 
 The optional [benchmark module](docs/benchmark.md) requires
 `CONFIG=development` before inclusion. Make rejects other profiles. It adds

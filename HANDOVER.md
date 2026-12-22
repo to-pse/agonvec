@@ -1,9 +1,14 @@
 # Development handover
 
-The 0.1.0 development tree provides startup configuration, CLI parsing
-and Development-only benchmark control. Game integration is pending.
+The 0.1.0 development tree provides startup configuration, CLI parsing,
+Development-only benchmark control and direct PLOT output. Game integration is pending.
 Read [DESIGN.md](DESIGN.md) for constraints and [ROADMAP.md](ROADMAP.md)
-for the proposed sequence, starting with bounded direct PLOT output.
+for the proposed sequence. Next: display geometry and anchors.
+
+The optional [PLOT writer](docs/plot.md) builds complete command groups
+in caller storage. `plot09` checks bytes and state via RUNBIN. Keep its
+relative overflow cases when changing coordinate types: native ADL `int`
+sums passed where a 16-bit variant failed in the ADL emulator.
 
 Development builds may select `benchmark` for [profiles and fixed-step runs](docs/benchmark.md).
 The consumer owns the profiles. Parse, resolve the request, then pass a
