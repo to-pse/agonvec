@@ -5,7 +5,7 @@
 #ifdef AGONVEC_TEXT_RESIDENT
 bool av_text_field_init(av_text_field *field, const av_display *display, unsigned height)
 {
-    if (field->bank.owned) return false;
+    if (field->bank.status != AV_RESIDENT_EMPTY) return false;
     if (!av_text_prepare(&field->size, display, height)) return false;
     field->bank.count = 0;
     return true;

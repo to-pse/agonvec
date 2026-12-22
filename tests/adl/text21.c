@@ -5,6 +5,7 @@
 #ifdef AGONVEC_TEXT_RESIDENT
 _Static_assert(sizeof(av_text_field) == 25, "ADL resident field");
 void _real__mos_puts(const char *data, size_t n, char delimiter);
+#define console_puts _real__mos_puts
 void _wrap__mos_puts(const char *data, size_t n, char delimiter)
 {
     const uint8_t *p = (const uint8_t *)data;
@@ -17,19 +18,21 @@ void _wrap__mos_puts(const char *data, size_t n, char delimiter)
 
 bool _wrap__av_vdp_cursor(av_vdp *v, uint8_t *x, uint8_t *y)
 {
+    ++queries;
     *x = cursor % 80;
     *y = cursor / 80;
     return v->status == AV_VDP_OK;
 }
 #else
 _Static_assert(sizeof(av_text_field) == 16, "ADL direct field");
+#define console_puts mos_puts
 #endif
 
 int main(void)
 {
     const char *error = text21_cases();
-    mos_putstring("text21: ");
-    mos_putstring(error ? error : "OK");
-    mos_putstring("\r\n");
+    console_puts("text21: ", 0, 0);
+    console_puts(error ? error : "OK", 0, 0);
+    console_puts("\r\n", 0, 0);
     return error != NULL;
 }

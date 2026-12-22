@@ -12,6 +12,7 @@ import tempfile
 
 
 COMPONENTS = ("game", "agonvec", "runtime", "ez80math")
+BUILD_FLAGS_MAX = 768  # AV_REPORT_BUILD_FLAGS_MAX, excluding NUL
 TOKEN = re.compile(r"[A-Za-z0-9._:+/@=;-]+")
 OID = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
 
@@ -187,8 +188,8 @@ def settings(spec):
     for key, value in flags.items():
         if not re.fullmatch(r"[A-Za-z0-9_.-]+", key) or ";" in value or value.startswith("/"):
             raise ValueError("invalid flag or local path")
-        check(value, 384)
-    summary = check(";".join(f"{k}={v}" for k, v in sorted(flags.items())), 384)
+        check(value, BUILD_FLAGS_MAX)
+    summary = check(";".join(f"{k}={v}" for k, v in sorted(flags.items())), BUILD_FLAGS_MAX)
     return flags.get("opt"), summary
 
 

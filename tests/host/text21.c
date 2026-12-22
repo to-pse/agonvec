@@ -17,6 +17,7 @@ void mos_puts(const char *data, size_t n, char delimiter)
         ++polls;
         bytes[sysvar_gp] = p[3];
     } else if (n == 3 && p[2] == 0x82) {
+        ++queries;
         vars.cursorX = cursor % 80;
         vars.cursorY = cursor / 80;
         vars.vdp_pflags |= vdp_pflag_cursor;

@@ -11,4 +11,9 @@ enum { AV_TEXT_DIGITS = 10, AV_TEXT_CORE = 45, AV_TEXT_ALL = 47 };
 bool av_text_resident_init(av_text_field *field, av_vdp *vdp, unsigned first,
                            const av_display *display, unsigned height, unsigned count);
 
+/* As above, but overwrites caller-reserved IDs without ownership or
+ * length checks. See av_resident_init_exclusive. */
+bool av_text_resident_init_exclusive(av_text_field *field, av_vdp *vdp, unsigned first,
+                                     const av_display *display, unsigned height, unsigned count);
+
 #endif

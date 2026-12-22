@@ -29,8 +29,8 @@ int main(void)
     av_vdp v;
     av_vdp_init(&v);
     const char *failure = resident_cases(&v);
-    mos_putstring("res20: ");
-    mos_putstring(failure ? failure : "OK");
-    mos_putstring("\r\n");
+    _real__mos_puts("res20: ", 0, 0);
+    _real__mos_puts(failure ? failure : "OK", 0, 0);
+    _real__mos_puts("\r\n", 0, 0);
     return failure != NULL;
 }

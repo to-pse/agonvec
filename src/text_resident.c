@@ -34,13 +34,15 @@ static void relative(uint8_t *p, const uint8_t *end)
     }
 }
 
-bool av_text_resident_init(av_text_field *field, av_vdp *vdp, unsigned first,
-                           const av_display *display, unsigned height, unsigned count)
+static bool init(av_text_field *field, av_vdp *vdp, unsigned first,
+                 const av_display *display, unsigned height, unsigned count, bool exclusive)
 {
-    if ((count != AV_TEXT_DIGITS && count != AV_TEXT_CORE && count != AV_TEXT_ALL) ||
-        height < AV_FONT_MIN_HEIGHT || height > AV_FONT_MAX_HEIGHT ||
-        !av_resident_init(&field->bank, vdp, first, count)) return false;
-    av_text_prepare(&field->size, display, height);
+    if (!field || !display ||
+        (count != AV_TEXT_DIGITS && count != AV_TEXT_CORE && count != AV_TEXT_ALL) ||
+        height < AV_FONT_MIN_HEIGHT || height > AV_FONT_MAX_HEIGHT) return false;
+    bool planned = exclusive ? av_resident_init_exclusive(&field->bank, vdp, first, count)
+                             : av_resident_init(&field->bank, vdp, first, count);
+    if (!planned || !av_text_prepare(&field->size, display, height)) return false;
     uint8_t data[AV_TEXT_MAX_GLYPH_BYTES];
     av_plot_writer w;
     av_plot_init(&w, data, sizeof data);
@@ -49,12 +51,26 @@ bool av_text_resident_init(av_text_field *field, av_vdp *vdp, unsigned first,
         while (j < sizeof slots && slots[j] != i) ++j;
         if (j == sizeof slots) return false;
         av_plot_reset(&w);
-        if (av_text_glyph(&w, &field->size, av_font_lookup('!' + j), 0, 0) != AV_TEXT_OK)
+        /* The bounded writer emits only complete six-byte PLOTs. */
+        if (av_text_glyph(&w, &field->size, av_font_lookup('!' + j), 0, 0) != AV_TEXT_OK ||
+            !av_plot_size(&w))
             return false;
         relative(data, w.next);
         if (!av_resident_upload(&field->bank, data, av_plot_size(&w))) return false;
     }
     return true;
+}
+
+bool av_text_resident_init(av_text_field *field, av_vdp *vdp, unsigned first,
+                           const av_display *display, unsigned height, unsigned count)
+{
+    return init(field, vdp, first, display, height, count, false);
+}
+
+bool av_text_resident_init_exclusive(av_text_field *field, av_vdp *vdp, unsigned first,
+                                     const av_display *display, unsigned height, unsigned count)
+{
+    return init(field, vdp, first, display, height, count, true);
 }
 
 av_text_result av_text_resident_write(av_plot_writer *w, const av_text_field *field,

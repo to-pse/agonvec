@@ -136,13 +136,17 @@ checks the generated PLOT list in memory for both aspects.
 echoes, then expects a timeout because the emulator lacks point replies.
 It does not verify graphics, physical swap timing or hardware throughput.
 `res20` wraps writes and cursor queries in the test binary only. It models
-VDP buffers locally and sends GP to Fab CLI. For the [visual comparison](docs/resident.md#visual-check)
+VDP buffers locally and sends GP to Fab CLI. It exercises checked claims,
+exclusive replacement and reverse prefix cleanup. The host `test-resident`
+also injects GP timeouts, mismatches and a failure between header and data.
+For the [visual comparison](docs/resident.md#visual-check)
 use `make residenttest` and `RUNBIN residenttest.bin` on graphical Fab or
 hardware. The unwrapped binary is `build/adl/release/residenttest.bin`
 (`development` with `CONFIG=development`).
 
 `text21` checks numeric fields and, when selected, score pages and
-expanded glyph programs. Resident selections use the same test-only
+expanded glyph programs. It compares all 47 checked and exclusive uploads
+and text packets at heights 12, 20, 32 and 48. Resident selections use the same test-only
 wrapping strategy as `res20`. `make texttest` builds the separate
 [visual check](docs/text-fields.md#visual-check) at
 `build/adl/release/texttest.bin`. Use `RUNBIN texttest.bin` in graphical Fab.
@@ -159,7 +163,8 @@ Agon SD card and run `RUNBIN inputtest.bin`. It is not part of `make adl`.
 
 ## CSV checks
 
-The [CSV module](docs/csv.md) needs AGONRUNTIME-ADDON 0.1.2 on ADL.
+The [CSV module](docs/csv.md) uses AGONRUNTIME-ADDON on ADL. The isolated
+CSV checks accept 0.1.2 and 0.1.5.
 Set `ADDON=/path/to/agonruntime-addon` if it is not at `../agonruntime-addon`.
 The native test uses its own four-operation fake. The standalone SDK links
 add the addon's `rt_ffs_write` bridge. For an isolated comparison with

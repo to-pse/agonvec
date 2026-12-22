@@ -139,6 +139,21 @@ directory per program, profile and selection.
   switches (HIT, projection, clipping, profiling, relevant linker settings)
   as token-valued `settings`. Use logical paths, or `paths` mapping names
   to additional roots. Keep machine-local paths out of settings.
+- `build_flags` is the complete sorted `key=value` summary, including
+  `;` separators. Both generator and exporter allow at most **768 ASCII
+  bytes** (`AV_REPORT_BUILD_FLAGS_MAX`, excluding NUL). Neither truncates
+  tokens. An oversized summary raises `ValueError` during generation or
+  `AV_CSV_TOKEN` during export. `build_id` remains 64 lowercase hex digits
+  when present. Schema 2, field order and shorter summaries are unchanged.
+  Readers with a fixed 384-byte limit must allow the larger field.
+- With 768 flag bytes the conservative data-row budgets for the supplied
+  AGONOIDS and AGONZONE schemas are **3156** and **3969** bytes including
+  LF, respectively. Their headers use 1407 and 2125 bytes including LF.
+  The [host boundary test](../tests/host/report_meta.c) budgets 2288 bytes
+  for the 89 core values and 742 or 1510 for the extensions, plus one
+  separator or LF per field. Recheck new extensions independently. Keep
+  one extra byte for NUL; `AV_CSV_LINE_MAX` remains 4095. A short work
+  buffer fails with `AV_CSV_SPACE` before writing the affected row.
 - `manifest.json` preserves the input SHA-256 values, component states,
   toolchain, sorted modules and ordered arguments. The build ID is SHA-256
   over three byte strings, each prefixed by its unsigned 8-byte big-endian

@@ -4,6 +4,6 @@
 #ifndef AGONVEC_VERSION_H
 #define AGONVEC_VERSION_H
 
-#define AGONVEC_VERSION "0.1.2"
+#define AGONVEC_VERSION "0.1.3"
 
 #endif

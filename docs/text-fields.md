@@ -36,10 +36,9 @@ Failure preserves the committed list and pen; unused bytes may change.
 
 ## Resident setup
 
-Follow [resident setup and cleanup](resident.md). Enter mode 129 first,
-reserve a disjoint range, and clear the hidden page after the literal
-probes. Prepare one bank per height and aspect. The final parameter is
-one of these counts:
+Follow [resident setup and cleanup](resident.md). Enter mode 129 first
+and prepare one disjoint bank per height and aspect. The final parameter
+is one of these counts:
 
 | Count | IDs | Characters |
 |---|---:|---|
@@ -64,9 +63,16 @@ av_text_result append_score(av_plot_writer *w, const av_text_field *digits,
 }
 ```
 
-Setup compiles the existing font paths at the origin and converts the
-commands to relative PLOTs in place. It performs the bank's ownership and
-length checks and one final GP exchange. Each visible character then costs
+`av_text_resident_init` checks ownership and length. Clear the hidden
+page after its literal probes. Alternatively, call
+`av_text_resident_init_exclusive(digits, v, 6000, display, 12, AV_TEXT_DIGITS)`
+only when the caller reserves all ten IDs until release and may overwrite
+their contents. [Exclusive setup](resident.md#exclusive-setup) skips
+all probes. Its GP does not verify that any glyph exists or is correct.
+
+Both initializers compile the same paths at the origin and convert the
+commands to relative PLOTs in place, one glyph at a time. Both require
+one final GP exchange before use. Each visible character then costs
 12 bytes: an absolute MOVE and a CALL. Only the cell origin is transformed
 at draw time. The glyph uses the current graphics colour. The actual VDP
 pen ends at the same endpoint as direct text, including the bottom right

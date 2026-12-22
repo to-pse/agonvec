@@ -26,8 +26,8 @@ AR := $(prefix)ar
 space := $(subst ,, )
 OBJDIR := build/adl/csv-links/$(CONFIG)/$(or $(subst $(space),-,$(AGONVEC_SELECTED)),none)$(if $(filter-out -Oz,$(OPT)),$(OPT))
 include $(ADDON)/runtime.mk
-ifneq ($(AGONRUNTIME_ADDON_VERSION),0.1.2)
-$(error Expected AGONRUNTIME-ADDON 0.1.2)
+ifeq ($(filter 0.1.2 0.1.5,$(AGONRUNTIME_ADDON_VERSION)),)
+$(error Expected AGONRUNTIME-ADDON 0.1.2 or 0.1.5)
 endif
 
 programs := csv25 $(if $(filter csv,$(AGONVEC_SELECTED)),csvfull)

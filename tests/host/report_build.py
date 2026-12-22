@@ -9,7 +9,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
-from report_build import artifact, generate
+from report_build import BUILD_FLAGS_MAX, artifact, generate
 
 
 def git(root, *args):
@@ -103,11 +103,22 @@ def test(tmp):
     artifact(out, binary)
     assert json.loads((out / "report.bin.json").read_text()) == dict(
         binary="report.bin", bytes=5, build_id=build, sha256=hashlib.sha256(b"test\0").hexdigest())
-    for value in ["bad space", "x"*385]:
-        spec["settings"]["invalid"] = value
+    # Exercise the complete sorted summary, including separators and prefixes.
+    prefix = "adl=1;def.TEST=1;modules=csv+report_meta;opt=-Oz;target=ez80-none-elf;z="
+    assert BUILD_FLAGS_MAX == 768
+    for size in (384, 385, 768):
+        value = "x" * (size - len(prefix))
+        spec["settings"]["z"] = value
+        run("1")
+        flags = json.loads((out / "manifest.json").read_bytes())["manifest"]["flags"]
+        assert flags == prefix + value and f'"{flags}"' in (out / "report_build.h").read_text()
+    previous = {f: f.read_bytes() for f in (out / "report_build.h", out / "manifest.json")}
+    for value in ["bad space", "x" * (767 - len(prefix)) + ",", "x" * (769 - len(prefix)), "x" * 769]:
+        spec["settings"]["z"] = value
         try:
             generate(spec, out)
         except ValueError:
+            assert all(f.read_bytes() == data for f, data in previous.items())
             continue
         raise AssertionError("invalid flag accepted")
     print("report build: OK")

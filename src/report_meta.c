@@ -82,7 +82,7 @@ bool av_report_meta_emit(av_csv_writer *w, const av_report_meta *m)
            component(w, &b->runtime) && component(w, &b->ez80math) &&
            optional(w, b->agondev_version, 32) && optional(w, b->compiler_version, 64) &&
            optional(w, b->build_profile, 32) && optional(w, b->optimization, 32) &&
-           optional(w, b->build_flags, 384) && optional(w, b->build_id, 64) &&
+           optional(w, b->build_flags, AV_REPORT_BUILD_FLAGS_MAX) && optional(w, b->build_id, 64) &&
            (b->binary_bytes ? av_csv_uint(w, b->binary_bytes) : av_csv_empty(w)) &&
            optional(w, av_report_platform_token(c->platform.value), 32) &&
            optional(w, av_report_emulator_token(c->emulator.value), 32) &&

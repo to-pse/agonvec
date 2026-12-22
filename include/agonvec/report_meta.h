@@ -4,6 +4,9 @@
 
 #include <agonvec/report_platform.h>
 
+/* ASCII bytes excluding NUL; also checked by tools/report_build.py. */
+#define AV_REPORT_BUILD_FLAGS_MAX 768
+
 #define AV_REPORT_META_HEADER \
     "game_version,game_commit,game_dirty,agonvec_version,agonvec_commit,agonvec_dirty," \
     "runtime_version,runtime_commit,runtime_dirty,ez80math_version,ez80math_commit,ez80math_dirty," \

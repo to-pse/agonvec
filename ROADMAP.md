@@ -6,7 +6,7 @@ candidate. Prefer a tested game-local path when sharing would cost more.
 
 ## What exists
 
-The 0.1.2 development tree builds selected sources with agondev 0.23.
+The 0.1.3 development tree builds selected sources with agondev 0.23.
 Neither game has migrated. Z = AGONZONE (perspective 3D), A = AGONOIDS
 (wrapped 2D), S = a **prospective** side-scrolling vector game. Every S
 entry is a hypothesis.
@@ -36,9 +36,9 @@ entry is a hypothesis.
 | [`scoreedit`](docs/scoreedit.md) | Explicit levels, key and ticks → three initials and finish reason; adds `scores`, uses inline input and timing | Z/A/S, initials entry, both builds | 732 B code + 44 B constants; 20 B state |
 | [`scoreedit_view`](docs/scoreedit.md#optional-vector-view) | Editor, score and tick → bounded vector page; adds `scoreedit` and `text` | Z/A/S, redraw, both builds | 933 B code + 110 B constants; 4,542 B sufficient for output |
 | [`vdp`](docs/vdp.md) | Ordered byte spans, swap, mode setup and bounded GP/point fences; MOS and inline timing | Z/A/S, both builds | 635 B code + 27 B constants; 8 B state |
-| [`resident`](docs/resident.md) | Verified ID banks, uploads, COPY_REF and batched calls; adds `plot` and `vdp` | Z/A/S, both builds | 1,521 B code + 4 B constants, 142 B cursor support; 9 B per bank |
+| [`resident`](docs/resident.md) | Checked banks with COPY_REF, exclusive WRITE banks and batched calls; adds `plot` and `vdp` | Z/A/S, both builds | 1,738 B code + 3 B constants, 142 B cursor support; 9 B per bank |
 | [`text_fields`](docs/text-fields.md) | Reusable byte spans and padded 32-bit numbers; adds `text` | Z/A/S, both builds | 216 B code, 16 B per field; 325 B code and 25 B per field with resident support |
-| [`text_resident`](docs/text-fields.md#resident-setup) | Relative glyph banks and MOVE/CALL; adds `text_fields` and `resident` | Z/A/S, both builds | 1,307 B code + 62 B constants; 10, 45 or 47 IDs per bank |
+| [`text_resident`](docs/text-fields.md#resident-setup) | Checked or exclusive relative glyph banks and MOVE/CALL; adds `text_fields` and `resident` | Z/A/S, both builds | 1,446 B code + 62 B constants; 10, 45 or 47 IDs per bank |
 | [`scores_view`](docs/text-fields.md#highscore-page) | Top ten in the current colour; adds `scores` and `text_fields` | Z/A/S, redraw, both builds | 651 B code + 69 B constants; up to 1,968 B output with resident fields |
 | [`audio`](docs/audio.md) | Checked voice plan, envelopes, ordered notes and updates; adds `vdp` | Z/A/S, setup and events, both builds | 2,879 B code + 27 B constants, 201 B transport support; 17 B state + 5 B per voice and ≥15 B wire span |
 | [`rng`](docs/rng.md) | Seeded 16-bit draws and multiply-high bounds; independent | Future games, both builds | 152 B code; 4 B per stream |

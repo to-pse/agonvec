@@ -11,14 +11,14 @@ enum { BASE = 0x44ff, ID_COUNT = 3 };
 static uint8_t slot[ID_COUNT][96], cleared[ID_COUNT];
 static int length[ID_COUNT];
 static unsigned clears, polls, probes, writes, cursor, target, payload;
-static bool refs, terminator, bad, drop_write;
+static bool refs, terminator, bad, drop_write, exclusive;
 static const uint8_t *original;
 
 static void reset_slots(void)
 {
     for (unsigned i = 0; i < ID_COUNT; ++i) length[i] = -1;
     clears = polls = probes = writes = cursor = payload = 0;
-    refs = terminator = bad = drop_write = false;
+    refs = terminator = bad = drop_write = exclusive = false;
     original = NULL;
 }
 
@@ -75,7 +75,7 @@ static bool record(const uint8_t *p, size_t n)
         return true;
     }
     if (p[5] == 2 && n == 14 && !memcmp(p, p + 6, 5) && p[11] == 0) {
-        if (length[target] != 1) return false;
+        if (!exclusive && length[target] != 1) return false;
         length[target] = -1;
         payload = word(p + 12);
         return payload != 0;
@@ -188,6 +188,61 @@ static const char *resident_cases(av_vdp *v)
     REQUIRE(av_resident_init(&bank, v, BASE, 1) && !av_resident_upload(&bank, draw, 6) &&
             bank.status == AV_RESIDENT_VERIFY && !av_resident_call(&a, &bank, BASE) &&
             av_resident_release(&bank) && clears == 1 && !bad, "failed upload");
+
+    reset_slots();
+    exclusive = true;
+    REQUIRE(!av_resident_init_exclusive(&bank, v, 65535, 1) &&
+            !av_resident_init_exclusive(&bank, v, 65534, 2) &&
+            !av_resident_init_exclusive(&bank, v, BASE, 0) &&
+            !av_resident_init_exclusive(&bank, v, BASE, 256) &&
+            av_resident_init_exclusive(&bank, v, 65280, 255) &&
+            bank.status == AV_RESIDENT_LOADING_EXCLUSIVE && !writes && !polls, "exclusive range");
+    REQUIRE(av_vdp_request(v) && av_resident_release(&bank) &&
+            bank.status == AV_RESIDENT_EMPTY && !writes && polls == 2, "empty prefix");
+
+    reset_slots();
+    exclusive = true;
+    length[0] = 7;
+    length[1] = 0;
+    length[2] = 9;
+    av_plot_reset(&a);
+    original = move;
+    REQUIRE(av_resident_init_exclusive(&bank, v, BASE, 3) &&
+            !av_resident_upload(&bank, NULL, 6) && !av_resident_upload(&bank, move, 0) &&
+            !av_resident_upload(&bank, move, AV_RESIDENT_MAX_BYTES + 1) &&
+            !writes && !polls && av_resident_upload(&bank, move, 6) &&
+            length[0] == 6 && !memcmp(slot[0], move, 6), "overwrite");
+    REQUIRE(!av_resident_view(&bank, ids, 1, 6) && !av_resident_init(&bank, v, BASE, 1) &&
+            !av_resident_call(&a, &bank, BASE) && !av_resident_at(&a, &bank, BASE, 1, 2) &&
+            !av_plot_size(&a) && bank.owned == 1 && writes == 2 && !polls, "exclusive partial");
+    original = draw;
+    REQUIRE(av_resident_upload(&bank, draw, 6) && !av_resident_upload(&bank, draw, 0) &&
+            bank.owned == 2 && bank.status == AV_RESIDENT_LOADING_EXCLUSIVE &&
+            writes == 4 && !probes && !polls, "local failure");
+    REQUIRE(av_resident_release(&bank) && av_resident_release(&bank) &&
+            bank.status == AV_RESIDENT_EMPTY && !bank.owned && writes == 6 && polls == 1 &&
+            clears == 2 && cleared[0] == 1 && !cleared[1] && length[2] == 9 && !bad,
+            "exclusive cleanup");
+
+    reset_slots();
+    exclusive = true;
+    original = draw;
+    REQUIRE(av_resident_init_exclusive(&bank, v, BASE, 2) &&
+            av_resident_upload(&bank, draw, 6) && av_resident_upload(&bank, draw, 6) &&
+            bank.status == AV_RESIDENT_READY && bank.owned == 2 &&
+            !av_resident_upload(&bank, draw, 6) && av_resident_at(&a, &bank, BASE + 1, 3, 4) &&
+            av_plot_size(&a) == 12 && calls[0] == 25 && calls[1] == 4 &&
+            !memcmp(calls + 2, move + 2, 4) && word(calls + 9) == BASE + 1 &&
+            writes == 4 && polls == 1 && !probes && !bad, "exclusive ready");
+    REQUIRE(av_resident_release(&bank) && !av_resident_call(&a, &bank, BASE) &&
+            writes == 6 && polls == 2 && cleared[0] == 1 && !cleared[1] && !bad, "exclusive release");
+    /* A GP cannot detect a lost WRITE. The checked case above can. */
+    reset_slots();
+    exclusive = drop_write = true;
+    original = draw;
+    REQUIRE(av_resident_init_exclusive(&bank, v, BASE, 1) && av_resident_upload(&bank, draw, 6) &&
+            length[0] == -1 && bank.status == AV_RESIDENT_READY && av_resident_release(&bank) &&
+            polls == 2 && writes == 3 && !bad, "progress only");
     return NULL;
 #undef REQUIRE
 }

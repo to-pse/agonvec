@@ -21,8 +21,8 @@ static uint8_t other[sizeof direct];
  * the Fake VDP. Two adjacent banks cross an ID high-byte boundary. */
 enum { BASE = 0x54f0, SLOTS = 2 * AV_TEXT_ALL };
 static uint8_t programs[SLOTS][AV_TEXT_MAX_GLYPH_BYTES], lengths[SLOTS];
-static unsigned cursor, loading, payload, polls, clears;
-static bool bad;
+static unsigned cursor, loading, payload, polls, clears, queries, sends, bytes_sent;
+static bool bad, exclusive;
 
 static unsigned word(const uint8_t *p)
 {
@@ -31,8 +31,12 @@ static unsigned word(const uint8_t *p)
 
 static bool capture(const uint8_t *p, size_t n)
 {
+    ++sends;
+    bytes_sent += n;
     if (payload) {
         if (n != payload || n > sizeof programs[0] || n % 6) return false;
+        /* Release clears lengths, but the prior checked bytes remain. */
+        if (exclusive && memcmp(programs[loading], p, n)) return false;
         memcpy(programs[loading], p, n);
         lengths[loading] = n;
         payload = 0;
@@ -49,7 +53,8 @@ static bool capture(const uint8_t *p, size_t n)
     unsigned i = word(p + 3) - BASE;
     if (i >= SLOTS || p[2] != 0xa0) return false;
     if (p[5] == 3 && !lengths[i]) lengths[i] = 1;
-    else if (p[5] == 2 && n == 14 && lengths[i] == 1) {
+    else if (p[5] == 2 && n == 14 && lengths[i] == (exclusive ? 0 : 1) &&
+             !memcmp(p, p + 6, 5) && !p[11]) {
         loading = i;
         payload = word(p + 12);
     } else if (p[5] == 2 && n == 6 && lengths[i]) {
@@ -57,6 +62,60 @@ static bool capture(const uint8_t *p, size_t n)
         ++clears;
     } else return false;
     return true;
+}
+
+static const char *exclusive_glyphs(av_vdp *v)
+{
+    static const char all[] = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.-!?*/:^&,;";
+    static const uint8_t heights[] = {12, 20, 32, 48};
+    av_text_field f = {0};
+    av_display display = {false};
+    av_text_layout l = {10, 20, 0, AV_ANCHOR_START, AV_ANCHOR_START, AV_TEXT_SKIP};
+    av_plot_writer a, b;
+    unsigned before = polls;
+    CHECK(!av_text_resident_init_exclusive(&f, v, BASE, &display, 5, AV_TEXT_ALL) &&
+          !av_text_resident_init_exclusive(&f, v, BASE, &display, 73, AV_TEXT_ALL) &&
+          !av_text_resident_init_exclusive(&f, v, BASE, &display, 12, 46) &&
+          !av_text_resident_init_exclusive(&f, v, 65535, &display, 12, AV_TEXT_ALL) &&
+          !av_text_resident_init_exclusive(&f, v, BASE, NULL, 12, AV_TEXT_ALL) &&
+          !sends && polls == before && f.bank.status == AV_RESIDENT_EMPTY, "exclusive validation");
+    av_plot_init(&a, direct, sizeof direct);
+    CHECK(av_resident_init_exclusive(&f.bank, v, BASE, AV_TEXT_ALL) &&
+          av_text_field_write(&a, &f, &l, all, 1) == AV_TEXT_RANGE &&
+          !av_text_field_init(&f, &display, 12) && !av_plot_size(&a) &&
+          av_resident_release(&f.bank) && !sends, "field not ready");
+    unsigned total = 0;
+    for (unsigned i = 0; i < sizeof heights; ++i) {
+        unsigned h = heights[i];
+        uint8_t expected[AV_TEXT_ALL];
+        av_plot_reset(&a);
+        av_plot_init(&b, other, sizeof other);
+        CHECK(av_text_resident_init(&f, v, BASE, &display, h, AV_TEXT_ALL) &&
+              av_text_field_write(&a, &f, &l, all, sizeof all - 1) == AV_TEXT_OK, "checked glyphs");
+        memcpy(expected, lengths, sizeof expected);
+        CHECK(av_resident_release(&f.bank), "checked release");
+        exclusive = true;
+        sends = bytes_sent = queries = 0;
+        before = polls;
+        CHECK(av_text_resident_init_exclusive(&f, v, BASE, &display, h, AV_TEXT_ALL) &&
+              f.bank.status == AV_RESIDENT_READY && f.bank.owned == AV_TEXT_ALL &&
+              !memcmp(expected, lengths, sizeof expected) && !bad, "exclusive geometry");
+        CHECK(av_text_field_write(&b, &f, &l, all, sizeof all - 1) == AV_TEXT_OK &&
+              av_plot_size(&a) == 47 * 12 && av_plot_size(&b) == av_plot_size(&a) &&
+              !memcmp(direct, other, av_plot_size(&a)), "exclusive text");
+        /* capture counts everything except GP and cursor requests. */
+        unsigned data = 0;
+        for (unsigned j = 0; j < AV_TEXT_ALL; ++j) data += lengths[j];
+        CHECK(data == (h < 32 ? 1722u : 1782u) && !queries && polls == before + 1 && sends == 94 &&
+              bytes_sent == data + 47 * 14, "exclusive packets");
+        total += data;
+        sends = bytes_sent = 0;
+        CHECK(av_resident_release(&f.bank) && !queries && polls == before + 2 &&
+              sends == 47 && bytes_sent == 47 * 6 && !bad, "exclusive teardown");
+        exclusive = false;
+    }
+    CHECK(total == 7008, "glyph bytes");
+    return NULL;
 }
 
 /* Compare normalized absolute endpoints, including lifts, pixel and
@@ -145,6 +204,8 @@ static const char *text21_cases(void)
 #ifdef AGONVEC_TEXT_RESIDENT
     av_vdp v;
     av_vdp_init(&v);
+    const char *failure = exclusive_glyphs(&v);
+    if (failure) return failure;
 #endif
     for (unsigned wide = 0; wide <= 1; ++wide) {
         av_display display = {wide};

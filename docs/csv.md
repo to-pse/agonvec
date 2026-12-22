@@ -1,7 +1,8 @@
 # Numbered CSV export
 
 Select `csv` in either profile. It adds no other AGONVEC modules. Include
-`<agonvec/csv.h>` and use AGONRUNTIME-ADDON 0.1.2 on MOS 3+, ADL, MB=0.
+`<agonvec/csv.h>` and use AGONRUNTIME-ADDON (tested with 0.1.2 and 0.1.5)
+on MOS 3+, ADL, MB=0.
 Call `av_csv_save_new` synchronously **after** measurement, once per report.
 Skip the call when disabled (`AV_CSV_DISABLED` is for the consumer).
 See [the small consumer](../tests/adl/csv25.c) and [build checks](../BUILD.md#csv-checks).

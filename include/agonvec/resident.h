@@ -7,14 +7,16 @@
 
 enum {
     AV_RESIDENT_EMPTY, AV_RESIDENT_LOADING, AV_RESIDENT_READY,
-    AV_RESIDENT_BUSY, AV_RESIDENT_VERIFY, AV_RESIDENT_TRANSPORT
+    AV_RESIDENT_BUSY, AV_RESIDENT_VERIFY, AV_RESIDENT_TRANSPORT,
+    AV_RESIDENT_LOADING_EXCLUSIVE, AV_RESIDENT_RELEASING
 };
 
 /* Literal length probes must stop before the scrolling bottom row. */
 enum { AV_RESIDENT_MAX_BYTES = 80 * 59 - 1 };
 
 /* Zero-initialize. One ascending ID range on an exclusive VDP stream.
- * Read status and owned; never copy or reinitialize a live bank. */
+ * Read status and owned (checked claims or complete exclusive submissions
+ * not yet cleared). Never copy or reinitialize a live or failed bank. */
 typedef struct {
     av_vdp *vdp;
     unsigned first;
@@ -24,9 +26,14 @@ typedef struct {
 /* Plan 1..255 IDs below 65535. Actual claims occur in upload/view order
  * on the hidden page of mode 129 with the default 80x60 text viewport. */
 bool av_resident_init(av_resident *bank, av_vdp *vdp, unsigned first, unsigned count);
+
+/* Same limits, WRITE only. Reserve every ID exclusively until release.
+ * Upload destroys existing contents without probing. READY confirms
+ * command progress by GP, not buffer existence, length or contents. */
+bool av_resident_init_exclusive(av_resident *bank, av_vdp *vdp, unsigned first, unsigned count);
 bool av_resident_upload(av_resident *bank, const uint8_t *data, size_t length);
 
-/* COPY_REF uses earlier IDs of this bank, in order, including repeats.
+/* Checked banks only. COPY_REF uses earlier IDs in order, including repeats.
  * Supply the expected total length in bytes. */
 bool av_resident_view(av_resident *bank, const uint16_t *ids, size_t count, size_t length);
 
