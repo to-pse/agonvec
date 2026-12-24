@@ -6,7 +6,7 @@ candidate. Prefer a tested game-local path when sharing would cost more.
 
 ## What exists
 
-The 0.1.6 development tree builds selected sources with agondev 0.23.
+The 0.1.7 development tree builds selected sources with agondev 0.23.
 Both games use selected modules. Z = AGONZONE (perspective 3D), A = AGONOIDS
 (wrapped 2D), S = a **prospective** side-scrolling vector game. Every S
 entry is a hypothesis.
@@ -25,6 +25,7 @@ entry is a hypothesis.
 | [`display`](docs/display.md) | Aspect → 640×480 profile, local distances and anchors; config types only | Z/A/S, setup and drawing, both builds | 53 B initialization plus inline operations; 1 B per profile |
 | [`font`](docs/font.md) | Character, height and length → strokes, metrics and aligned origins; inline display anchors only | Z/A/S, setup and drawing, both builds | 240 B code plus inline operations; 426 B constants; 3 B per size |
 | [`text`](docs/text.md) | Prepared size and glyph or byte span → direct PLOT list; adds `display`, `font`, `plot` | Z/A/S, setup and drawing, both builds | 1,155 B code; 16 B per prepared size |
+| [`text_relative`](docs/text.md#bank-free-relative-programs) | Bank-free glyph programs or cell MOVE + relative strokes; adds `text` | Z/S, setup and drawing, both builds | 844 B code plus shared encoder; up to 108 B output per visible cell |
 | [`scores`](docs/scores.md) | Caller storage, initials and score → rank or stable insertion; independent | Z/A/S, score handling, both builds | 624 B code; 5 B per table plus 7 B per place |
 | [`scorecodec`](docs/scorecodec.md) | Game ID and byte span ↔ table; adds `scores`, `decimal` | Z/A/S, load and save, both builds | 2,038 B code + 72 B constants; caller buffer |
 | [`scorestore`](docs/scorestore.md) | Paths, game ID, table and work span → load source or save status; adds `scorecodec`, uses MOS 3 FatFS | Z/A/S, load and save, both builds | 1,549 B code + 6 B constants; 227 B codec inspection plus FatFS wrappers |
@@ -35,16 +36,18 @@ entry is a hypothesis.
 | [`input_cli`](docs/input.md#options-and-interactive-selection) | Two option descriptors; adds `input`, `cli` and `decimal` | Z/A/S, startup, both builds | 259 B code + 156 B constants; 2 B in CLI arguments |
 | [`scoreedit`](docs/scoreedit.md) | Explicit levels, key and ticks → three initials and finish reason; adds `scores`, uses inline input and timing | Z/A/S, initials entry, both builds | 732 B code + 44 B constants; 20 B state |
 | [`scoreedit_view`](docs/scoreedit.md#optional-vector-view) | Editor, score and tick → bounded vector page; adds `scoreedit` and `text` | Z/A/S, redraw, both builds | 933 B code + 110 B constants; 4,542 B sufficient for output |
-| [`vdp`](docs/vdp.md) | Ordered byte spans, swap, mode setup and bounded GP/point fences with optional U32 timing | Z/A/S, both builds | 1,324 B code + 27 B constants; 8 B state, optional 8 B caller timestamps |
+| [`vdp`](docs/vdp.md) | Ordered byte spans, swap, bundled or split mode transitions and bounded GP/point fences with optional U32 timing | Z/A/S, both builds | 1,526 B code + 27 B constants; 8 B state, optional 8 B caller timestamps |
 | [`resident`](docs/resident.md) | Checked or exclusive banks with automatic GP and batched calls; adds `plot` and `vdp` | Z/A/S, both builds | 1,508 B code + 2 B constants, plus shared support; 9 B per bank |
 | [`resident_group`](docs/resident.md#externally-fenced-groups) | Disjoint ranges, cross-range COPY_REF, prepared packets and caller-selected fences; adds `vdp` | Z/S, both builds | 2,577 B code plus shared support; 8 B per group + 7 B per range |
 | [`text_fields`](docs/text-fields.md) | Reusable byte spans and padded 32-bit numbers; adds `text` | Z/A/S, both builds | 216 B code, 16 B per field; 325 B code and 25 B per field with resident support |
-| [`text_resident`](docs/text-fields.md#resident-setup) | Checked or exclusive relative glyph banks and MOVE/CALL; adds `text_fields` and `resident` | Z/A/S, both builds | 1,724 B code + 62 B constants; 10, 45 or 47 IDs per bank |
+| [`text_resident`](docs/text-fields.md#resident-setup) | Checked or exclusive relative glyph banks and MOVE/CALL; adds `text_fields` and `resident` | Z/A/S, both builds | 1,380 B code + 62 B constants plus shared encoder; 10, 45 or 47 IDs per bank |
 | [`scores_view`](docs/text-fields.md#highscore-page) | Top ten in the current colour; adds `scores` and `text_fields` | Z/A/S, redraw, both builds | 651 B code + 69 B constants; up to 1,968 B output with resident fields |
 | [`audio`](docs/audio.md) | Checked voice plan, envelopes, ordered notes and updates; adds `vdp` | Z/A/S, setup and events, both builds | 2,879 B code + 27 B constants, 201 B transport support; 17 B state + 5 B per voice and ≥15 B wire span |
 | [`rng`](docs/rng.md) | Seeded 16-bit draws and multiply-high bounds; independent | Future games, both builds | 152 B code; 4 B per stream |
 
 These are object or state sizes at `-Oz`, not additive binary forecasts.
+`text_relative` and `text_resident` share one encoder (204 B in `text.o`
+above the absolute selection). Neither selection requires the other.
 The resident selections share `resident_io` (251 B code + 1 B constant)
 and cursor support (135 B above `vdp`), with no mutable static data. Enabling
 `benchmark` added 1,063 B to the CLI smoke binary including optional-value
@@ -55,6 +58,7 @@ code. See [build selections](BUILD.md) and [run semantics](docs/benchmark.md).
 
 | Version | Change |
 |---|---|
+| 0.1.7 | Added [bank-free relative text](docs/text.md#bank-free-relative-programs) with a shared resident glyph encoder and [externally synchronized split mode transitions](docs/vdp.md#externally-synchronized-mode-transitions). Absolute text and bundled mode APIs retained. |
 | 0.1.6 | Added optional [externally fenced resident groups](docs/resident.md#externally-fenced-groups) and shared resident I/O. Existing bank API, layout and automatic GP retained. |
 | 0.1.5 | Optional [measured VDP fences](docs/vdp.md#optional-measured-fences), coherent U32 sampling and first-probe classification. Existing transport layout and ordinary paths retained. |
 | 0.1.4 | Optimized the resident text writer. |

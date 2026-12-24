@@ -176,12 +176,40 @@ drain within one 24-bit revolution. A late observation is `AV_VDP_TIMEOUT`.
 MOS itself can block on UART/CTS
 inside `mos_puts`; the poll budget cannot interrupt that call.
 
-`av_vdp_enter(&v)` submits mode 129, pixel coordinates and cursor off.
-Pair it with one `av_vdp_leave(&v)` on exit. Leave drains and submits mode
-0 and cursor on, even after a synchronization error. This is best-effort
+`av_vdp_enter(&v)` submits mode 129, pixel coordinates and cursor off
+in one 9-byte block using `av_vdp_send` (automatic drain). Pair it with
+one `av_vdp_leave(&v)` on exit. Leave drains and submits mode
+0 and cursor on in one 5-byte block, even after a synchronization error. This is best-effort
 cleanup, not a restoration of an arbitrary previous mode.
 
 Both errors replace pending state and block further normal output. Leave
 returns `false` on such errors and preserves the cause. Stop the run,
 discard failed measurements and do not retry or switch rendering paths
 mid-frame. Reinitializing the object cannot disambiguate a delayed reply.
+
+### Externally synchronized mode transitions
+
+Available since **0.1.7**. Use this pair when the caller owns completion
+and needs a separate binary `mos_puts` per command. The `uint8_t mode`
+argument is the raw mode
+byte, including any double-buffer flag. Pixel coordinates and cursor off
+are part of entry; exit turns the cursor on. The caller owns palette,
+GCOL, any later colour changes and pen invalidation.
+
+| Call | MOS blocks in hex (`/` separates writes) | Lengths |
+|---|---|---|
+| `av_vdp_enter_split(&v, 129)` | `16 81 / 17 00 C0 00 / 17 01 00` | 2 / 4 / 3 |
+| `av_vdp_leave_split(&v, 0)` | `16 00 / 17 01 01` | 2 / 3 |
+
+Neither function drains, reads a reply, samples time or requests a fence.
+Complete and account for any [measured GP](#optional-measured-fences)
+first, with its original fence and gate. While `AV_VDP_PENDING`, both
+return `false` without I/O, even if the echo has already arrived. The
+request remains available for `av_vdp_drain_measured`.
+
+On `AV_VDP_OK` both calls submit all listed blocks and return `true`.
+After `AV_VDP_TIMEOUT` or `AV_VDP_MISMATCH`, entry sends nothing and
+returns `false`. The caller must issue **one** split leave for terminal
+cleanup. It submits both return blocks and returns `false` to report
+the preserved fault. Do not retry, follow it with bundled leave or
+resume normal output. A successful submission is not a VDP acknowledgement.

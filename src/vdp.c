@@ -232,16 +232,36 @@ void av_vdp_audio_idle(uint8_t channel)
 }
 #endif
 
+static const uint8_t enter[] = {22, 129, 23, 0, 0xc0, 0, 23, 1, 0};
+static const uint8_t leave[] = {22, 0, 23, 1, 1};
+
 bool av_vdp_enter(av_vdp *vdp)
 {
-    static const uint8_t enter[] = {22, 129, 23, 0, 0xc0, 0, 23, 1, 0};
     return av_vdp_send(vdp, enter, sizeof enter);
 }
 
 bool av_vdp_leave(av_vdp *vdp)
 {
-    static const uint8_t leave[] = {22, 0, 23, 1, 1};
     bool ok = av_vdp_drain(vdp);
     mos_puts((const char *)leave, sizeof leave, 0);
     return ok;
+}
+
+bool av_vdp_enter_split(av_vdp *vdp, uint8_t mode)
+{
+    if (vdp->status != AV_VDP_OK) return false;
+    uint8_t select[] = {22, mode};
+    mos_puts((const char *)select, sizeof select, 0);
+    mos_puts((const char *)enter + 2, 4, 0);
+    mos_puts((const char *)enter + 6, 3, 0);
+    return true;
+}
+
+bool av_vdp_leave_split(av_vdp *vdp, uint8_t mode)
+{
+    if (vdp->status == AV_VDP_PENDING) return false;
+    uint8_t select[] = {22, mode};
+    mos_puts((const char *)select, sizeof select, 0);
+    mos_puts((const char *)leave + 2, 3, 0);
+    return vdp->status == AV_VDP_OK;
 }

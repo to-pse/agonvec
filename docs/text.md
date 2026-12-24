@@ -4,6 +4,8 @@ Select `text` and include [`<agonvec/text.h>`](../include/agonvec/text.h).
 The build adds [font](font.md), [display](display.md) and [plot](plot.md).
 Text appends PLOT commands to a caller's initialized `av_plot_writer`.
 The caller selects the drawing color and owns list submission and reuse.
+Choose `text_relative` for [reusable glyph programs](#bank-free-relative-programs)
+and lines with explicit cell origins. It includes the absolute API.
 
 ## Example
 
@@ -44,7 +46,7 @@ and prepares the [font metrics](font.md#metrics) and five X and seven Y
 coordinates. Use `size.metrics` for independent measurements. Reprepare
 when the height or aspect changes. Treat the prepared values as read-only.
 
-## Glyphs and lines
+## Absolute glyphs and lines
 
 `av_text_glyph(w, &size, av_font_lookup(c), x, y)` takes a **raster**
 top-left origin. It consumes a copy of the lookup result. A null result
@@ -101,6 +103,49 @@ above, move to `(cx-1, cy-2)` and fill by relative `(2,2)` in 4:3 or
 `(1,2)` in 16:9. The 3×3 or 2×3 fill ends at its **bottom right**,
 `(cx+1, cy)` or `(cx, cy)`. The next stroke uses this actual endpoint.
 
+## Bank-free relative programs
+
+Available since **0.1.7**. Select `text_relative` and include
+[`<agonvec/text_relative.h>`](../include/agonvec/text_relative.h). Use
+`AGONVEC_CPPFLAGS` for the whole build. The selection adds `text` and its
+dependencies, with no bank, IDs, MOS writes, queries or fences. The same
+in-place encoder supplies [resident uploads](text-fields.md#resident-setup).
+Selecting only `text` omits it.
+
+```c
+/* size was prepared once for the desired height and aspect. */
+uint8_t bytes[AV_TEXT_MAX_GLYPH_BYTES];
+av_plot_writer w;
+av_plot_init(&w, bytes, sizeof bytes);
+if (av_text_glyph_relative(&w, &size, av_font_lookup('8')) == AV_TEXT_OK) {
+    /* Copy av_plot_size(&w) bytes from bytes after a cell MOVE. */
+}
+```
+
+`av_text_glyph_relative(w, &size, glyph)` emits **only** the program.
+Its logical start is `(0,0)`. The deltas are independent of the playback
+position. Start a fresh writer or use `av_plot_reset` between independent
+programs after saving their bytes. With an unknown pen the writer cannot
+predict the playback position and stays unknown. With a known pen, that
+position is the cell origin: the cell must fit, and the pen advances to
+the actual endpoint. Null and space append nothing. When copying prepared
+bytes yourself, account for the pen separately or invalidate it.
+
+`av_text_write_relative(w, &size, &at, text, length)` uses the same
+measurement, anchors, rounding and character policies as `av_text_write`.
+Every visible cell starts with an **unconditional absolute MOVE** (mode 4)
+to its origin, followed by its relative program. The last visible cell
+establishes a known endpoint. A wholly skipped span preserves the pen.
+In the title example, replacing `av_text_write` with this call gives
+342 bytes instead of 294, before colour commands.
+
+The program keeps the first stroke MOVE even for `(0,0)`. MOVE and DRAW
+use modes 0 and 1. Small dots use relative pixel `0x41`; large dots use
+MOVE and relative fill `0x61` with the bottom-right endpoint above.
+As in resident programs, an internal MOVE back to the current endpoint
+is redundant (e.g. after the dot of a comma). No command is added for a
+blank or for the end of the program.
+
 ## Limits and failure
 
 Pass valid pointers, the listed enum values and native `int` positions
@@ -114,15 +159,18 @@ and writer separate from the output storage. There is no screen clipping.
 | `AV_TEXT_FULL` | A command would not fit. No automatic flush. |
 
 The cell bounds check is conservative, even for narrow glyphs. It applies
-to every non-null single-glyph call and to drawn cells in a line. Errors
+to every non-null absolute glyph, nonempty relative glyphs with known
+origins and drawn cells in a line. Errors
 are reported in traversal order. On either error **the whole call is
 rejected**: previous bytes, length and pen remain valid. Spare bytes beyond
 the committed length may have changed; never submit them. Retry the entire
 call after making room. If the empty buffer is too small, split at cell
 boundaries using the original logical alignment and origin.
 
-`AV_TEXT_MAX_GLYPH_BYTES` is 102 (17 commands for `8`). The conservative
-line bound is `length * AV_TEXT_MAX_GLYPH_BYTES`, at most 26,010 bytes.
+`AV_TEXT_MAX_GLYPH_BYTES` is 102 (17 commands for `8`) for either glyph
+API. The absolute line bound is `length * AV_TEXT_MAX_GLYPH_BYTES`, at
+most 26,010 bytes. For relative lines allow `length * (6 +
+AV_TEXT_MAX_GLYPH_BYTES)`, at most 27,540 bytes including cell MOVEs.
 An exact fit succeeds. On ADL a prepared size occupies 16 B, a layout
 18 B. Each public append uses one local 16 B writer copy, including for a
 whole line. No output copy, glyph workspace or heap allocation is required.

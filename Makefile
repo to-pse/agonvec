@@ -175,6 +175,7 @@ $(adl_dir)/tests/adl/edit18.o $(host_dir)/tests/host/scoreedit.o: common += -DTE
 endif
 ifneq ($(filter vdp,$(modules)),)
 adl_programs += vdp19
+$(adl_dir)/vdp19.bin: test_wrap := --wrap=_mos_puts
 endif
 ifneq ($(filter audio,$(modules)),)
 adl_programs += audio22
@@ -401,6 +402,9 @@ endif
 
 ifneq ($(filter text,$(modules)),)
 text_test_objs := $(addprefix $(host_dir)/,tests/host/text.o src/text.o src/display.o src/font.o src/plot.o)
+ifneq ($(filter text_relative,$(modules)),)
+text_test_objs += $(host_dir)/src/text_relative.o $(host_dir)/tests/host/text_relative.o
+endif
 test: test-text
 .PHONY: test-text
 test-text: $(host_dir)/test-text

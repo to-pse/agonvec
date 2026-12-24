@@ -14,7 +14,8 @@ Both profiles use `AV_DISPLAY_WIDTH` = 640 and `AV_DISPLAY_HEIGHT` = 480.
 Pixel coordinates start at the top left, X increasing rightwards, Y downwards.
 Valid pixels are X = 0…639, Y = 0…479. The display aspect describes how the
 same raster appears on the screen. It does not set a video mode or define
-world dimensions.
+world dimensions. See [VDP mode transitions](vdp.md#externally-synchronized-mode-transitions)
+for separate mode, pixel-coordinate and cursor writes.
 
 | Aspect | `av_display_dx(&d, dx)` | `av_display_dy(dy)` |
 |---|---|---|

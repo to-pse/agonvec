@@ -243,6 +243,10 @@ static void limits(void)
     capacities(&other, "A.", false);
 }
 
+#ifdef AGONVEC_TEXT_RELATIVE
+void relative_cases(void);
+#endif
+
 int main(void)
 {
     const char *failure = text_cases();
@@ -253,6 +257,9 @@ int main(void)
     glyphs();
     lines();
     limits();
+#ifdef AGONVEC_TEXT_RELATIVE
+    relative_cases();
+#endif
     puts("text: OK");
     return 0;
 }

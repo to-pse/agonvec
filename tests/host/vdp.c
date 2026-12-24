@@ -13,6 +13,7 @@
 static SYSVAR vars;
 static uint8_t bytes[sysvar_gp + 1], wire[UINT16_MAX + 32];
 static size_t used, writes;
+static size_t sizes[8];
 static unsigned reads, reply_at;
 static uint32_t step;
 static bool point;
@@ -41,6 +42,7 @@ void mos_puts(const char *data, size_t length, char delimiter)
     }
     memcpy(wire + used, data, length);
     used += length;
+    if (writes < sizeof sizes / sizeof *sizes) sizes[writes] = length;
     ++writes;
 }
 
@@ -158,8 +160,52 @@ static void boundaries(void)
         23, 0, 0x80, 10, 22, 0, 23, 1, 1
     };
     CHECK(used == sizeof expected && !memcmp(wire, expected, used));
+    CHECK(writes == 6 && sizes[0] == 9 && sizes[5] == 5);
     CHECK(!av_vdp_pixel(&v, false) && v.status == AV_VDP_TIMEOUT);
     CHECK(vars.vdp_pflags == 0x18);
+}
+
+static void split_modes(void)
+{
+    av_vdp v;
+    av_vdp_fence f = {100, 42};
+    uint32_t gate = 101;
+    setup(&v, 255);
+    CHECK(av_vdp_enter_split(&v, 129) && av_vdp_request_measured(&v, &f));
+    ++bytes[sysvar_gp]; /* Even a ready echo belongs to the measured drain. */
+    CHECK(!av_vdp_enter_split(&v, 1) && !av_vdp_leave_split(&v, 0));
+    CHECK(v.status == AV_VDP_PENDING && v.last == 255 && v.start == 100 &&
+          writes == 4 && !reads && f.end == 42);
+    CHECK(av_vdp_drain_measured(&v, &f, &gate) == AV_VDP_READY &&
+          f.end == gate && v.last == 0);
+    CHECK(av_vdp_leave_split(&v, 0) && v.status == AV_VDP_OK);
+    static const uint8_t expected[] = {
+        22, 129, 23, 0, 0xc0, 0, 23, 1, 0, 23, 0, 0x80, 0, 22, 0, 23, 1, 1
+    };
+    CHECK(!reads && writes == 6 && used == sizeof expected && !memcmp(wire, expected, used));
+    CHECK(sizes[0] == 2 && sizes[1] == 4 && sizes[2] == 3 && sizes[3] == 4 &&
+          sizes[4] == 2 && sizes[5] == 3);
+
+    setup(&v, 1);
+    CHECK(av_vdp_enter_split(&v, 3) && av_vdp_leave_split(&v, 2) &&
+          writes == 5 && used == 14 && wire[1] == 3 && wire[10] == 2 && !reads);
+
+    for (unsigned mismatch = 0; mismatch <= 1; ++mismatch) {
+        setup(&v, 10);
+        CHECK(av_vdp_request_measured(&v, &f));
+        CHECK(!av_vdp_leave_split(&v, 0) && v.status == AV_VDP_PENDING && !reads);
+        gate = vars.time = f.start + (mismatch ? 1 : 120);
+        if (mismatch) bytes[sysvar_gp] = 12;
+        CHECK(av_vdp_drain_measured(&v, &f, &gate) == AV_VDP_ERROR);
+        uint8_t cause = mismatch ? AV_VDP_MISMATCH : AV_VDP_TIMEOUT;
+        CHECK(v.status == cause && reads == mismatch && writes == 1);
+        CHECK(!av_vdp_enter_split(&v, 129) && !av_vdp_leave_split(&v, 0));
+        CHECK(!av_vdp_enter_split(&v, 129) && !av_vdp_request(&v) &&
+              !av_vdp_send(&v, av_vdp_swap, 3));
+        CHECK(v.status == cause && reads == mismatch && writes == 3 &&
+              sizes[1] == 2 && sizes[2] == 3 && used == 9 &&
+              !memcmp(wire + 4, (uint8_t[]){22, 0, 23, 1, 1}, 5));
+    }
 }
 
 static void measured_gp(void)
@@ -326,6 +372,7 @@ int main(void)
     early_flush();
     failures();
     boundaries();
+    split_modes();
     measured_gp();
     measured_deadlines();
     measured_faults();

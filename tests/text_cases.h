@@ -3,6 +3,9 @@
 #define AGONVEC_TEST_TEXT_CASES_H
 
 #include <agonvec/text.h>
+#ifdef AGONVEC_TEXT_RELATIVE
+#include <agonvec/text_relative.h>
+#endif
 #include <string.h>
 
 /* Fixed PLOT bytes and final pen, checked on host and target. */
@@ -68,6 +71,38 @@ static const char *text_cases(void)
     layout.dx = INT16_MIN;
     REQUIRE(av_text_write(&w, &large, &layout, "A", 1) == AV_TEXT_RANGE &&
             PEN(32767, 32755), "offset");
+#ifdef AGONVEC_TEXT_RELATIVE
+    static const uint8_t letter[] = {
+        25, 4, 10, 0, 20, 0, 25, 0, 0, 0, 0, 0,
+        25, 1, 0, 0, 12, 0, 25, 1, 8, 0, 0, 0
+    };
+    layout = (av_text_layout){10, 20, 0, AV_ANCHOR_START, AV_ANCHOR_START, AV_TEXT_SKIP_EXTRA};
+    REQUIRE(av_plot_init(&w, data, sizeof letter) &&
+            av_plot_absolute(&w, AV_PLOT_MOVE, 10, 20) &&
+            av_text_glyph_relative(&w, &small, av_font_lookup('L')) == AV_TEXT_OK &&
+            LIST(letter) && PEN(18, 32), "relative zero move");
+    av_plot_reset(&w);
+    REQUIRE(av_text_write_relative(&w, &small, &layout, "L ,;", 4) == AV_TEXT_OK &&
+            LIST(letter) && PEN(18, 32), "relative cell");
+    static const uint8_t dots[] = {
+        25, 0, 7, 0, 8, 0, 25, 0x61, 1, 0, 2, 0,
+        25, 0, 255, 255, 14, 0, 25, 0x61, 1, 0, 2, 0
+    };
+    av_plot_reset(&w);
+    REQUIRE(av_text_glyph_relative(&w, &large, av_font_lookup(':')) == AV_TEXT_OK &&
+            LIST(dots) && !w.known, "relative dots");
+    uint8_t title[343];
+    layout.x = 320;
+    layout.y = 32;
+    layout.horizontal = AV_ANCHOR_CENTER;
+    title[341] = 0x5a;
+    REQUIRE(av_text_prepare(&large, &d, 72) && av_plot_init(&w, title, 341) &&
+            av_text_write_relative(&w, &large, &layout, "AGONZONE", 8) == AV_TEXT_FULL &&
+            !av_plot_size(&w) && !w.known && title[341] == 0x5a, "relative rollback");
+    REQUIRE(av_plot_init(&w, title, 342) &&
+            av_text_write_relative(&w, &large, &layout, "AGONZONE", 8) == AV_TEXT_OK &&
+            w.next == w.end && PEN(492, 68), "relative title");
+#endif
 #undef LIST
 #undef PEN
 #undef REQUIRE

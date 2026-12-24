@@ -1,9 +1,47 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include <agonvec/vdp.h>
 #include <agonvec/mos_clock.h>
+#include <string.h>
 
 _Static_assert(sizeof(av_vdp) == 8, "ADL transport state");
 _Static_assert(sizeof(av_vdp_fence) == 8, "ADL caller timestamps");
+
+/* Capture split transitions only. The original live test goes to MOS. */
+static const uint8_t mode_bytes[] = {22, 129, 23, 0, 0xc0, 0, 23, 1, 0, 22, 0, 23, 1, 1};
+static const uint8_t offsets[] = {0, 2, 6, 9, 11, 14};
+static unsigned block;
+static bool recording, bad;
+
+void _real__mos_puts(const char *data, size_t n, char delimiter);
+void _wrap__mos_puts(const char *data, size_t n, char delimiter)
+{
+    if (!recording) {
+        _real__mos_puts(data, n, delimiter);
+        return;
+    }
+    if (block >= 5 || delimiter || n != (size_t)(offsets[block + 1] - offsets[block]) ||
+        memcmp(data, mode_bytes + offsets[block], n)) bad = true;
+    ++block;
+}
+
+static bool split_modes(void)
+{
+    volatile uint8_t echo = 11;
+    av_vdp v = {&echo, 10, 10, AV_VDP_PENDING};
+    av_vdp_fence f = {10, 0};
+    uint32_t gate = 12;
+    if (av_vdp_enter_split(&v, 129) || av_vdp_leave_split(&v, 0) || block ||
+        av_vdp_drain_measured(&v, &f, &gate) != AV_VDP_READY || f.end != gate ||
+        !av_vdp_enter_split(&v, 129) || block != 3 ||
+        !av_vdp_leave_split(&v, 0) || block != 5) return false;
+    for (uint8_t cause = AV_VDP_TIMEOUT; cause <= AV_VDP_MISMATCH; ++cause) {
+        v.status = cause;
+        block = 3;
+        if (av_vdp_enter_split(&v, 129) || av_vdp_leave_split(&v, 0) ||
+            block != 5 || v.status != cause) return false;
+    }
+    return !bad;
+}
 
 /* Inject pending observations in local storage, never into MOS sysvars. */
 static const char *faults(void)
@@ -86,7 +124,10 @@ int main(void)
 {
     av_vdp v;
     av_vdp_init(&v);
-    const char *failure = faults();
+    recording = true;
+    const char *failure = split_modes() ? NULL : "split modes";
+    recording = false;
+    if (!failure) failure = faults();
     if (!failure && av_vdp_enter(&v)) {
         failure = live(&v);
         if (av_vdp_leave(&v) && !failure) failure = "lost error";

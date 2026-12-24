@@ -59,4 +59,11 @@ bool av_vdp_pixel_measured(av_vdp *vdp, bool flush, av_vdp_fence *fence);
 bool av_vdp_enter(av_vdp *vdp);
 bool av_vdp_leave(av_vdp *vdp);
 
+/* Externally synchronized: separate mode / pixel coordinates / cursor off
+ * and mode / cursor on writes. Both reject PENDING without draining.
+ * On TIMEOUT or MISMATCH only leave is allowed: call once for terminal
+ * cleanup. It sends both blocks, preserves the fault and returns false. */
+bool av_vdp_enter_split(av_vdp *vdp, uint8_t mode);
+bool av_vdp_leave_split(av_vdp *vdp, uint8_t mode);
+
 #endif

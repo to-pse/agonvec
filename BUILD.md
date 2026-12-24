@@ -16,6 +16,7 @@ make AGONVEC_MODULES="display plot" test adl    # also compare corrected PLOT by
 make AGONVEC_MODULES=font test adl              # glyphs, metrics and font11.bin
 make AGONVEC_MODULES="font display plot" test adl  # also check cell positioning on host
 make AGONVEC_MODULES=text test adl              # direct vector text and text12.bin
+make AGONVEC_MODULES=text_relative test-text adl # also check relative programs and cell MOVEs
 make AGONVEC_MODULES=scores test adl            # in-memory ranking and scores13.bin
 make AGONVEC_MODULES=scorecodec test adl        # file formats and codec14.bin
 make AGONVEC_MODULES=scorestore test            # codec inspection and injected host I/O
@@ -86,6 +87,8 @@ python3 -B tests/adl/check_font.py build/adl/release/font/font11.bin \
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 python3 -B tests/adl/check_text.py build/adl/release/display-font-plot-text/text12.bin \
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
+python3 -B tests/adl/check_text.py build/adl/release/display-font-plot-text-text_relative/text12.bin \
+    /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 python3 -B tests/adl/check_scores.py build/adl/release/scores/scores13.bin \
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 python3 -B tests/adl/check_scorecodec.py build/adl/release/decimal-scorecodec-scores/codec14.bin \
@@ -120,6 +123,9 @@ the final increments near 24- and 32-bit limits using prepared counters.
 selected it also checks the exact command bytes for a square in each aspect.
 `font11` checks decoded paths, sizes, line extents and anchored cell positions.
 `text12` compares in-memory PLOT bytes and pen state, including rollback.
+With `text_relative` it also checks a zero MOVE, dot deltas and a 342-byte
+title. The corresponding host test checks the original 45 paths at seven
+heights and both aspects.
 `scores13` checks top-ten order, ties, 32-bit boundaries and storage guards.
 `codec14` imports both legacy formats and checks exact version 1 bytes,
 round trips and rejection paths in memory.
@@ -135,9 +141,10 @@ timing modules. The host timing tests use synthetic samples only.
 uses synthetic masks. The checker supplies the arguments for `input_cli`.
 `edit18` uses synthetic input and ticks. With `scoreedit_view` it also
 checks the generated PLOT list in memory for both aspects.
-`vdp19` targets Fab CLI's Fake VDP: it checks live binary writes, ordinary
-and measured GP echoes and synthetic U32 deadlines, then expects a timeout
-because the emulator lacks point replies.
+`vdp19` captures split mode blocks with a test-only MOS wrapper and checks
+synthetic U32 deadlines. It forwards live binary writes and ordinary and
+measured GP requests to Fab CLI's Fake VDP. The final point query is
+expected to time out because the emulator lacks point replies.
 It does not verify graphics, physical swap timing or hardware throughput.
 `res20` wraps writes and cursor queries in the test binary only. It models
 VDP buffers locally and sends GP to Fab CLI. It exercises checked claims,
@@ -267,6 +274,12 @@ The [direct text module](docs/text.md) selects `src/text.c` and adds
 `display`, `font` and `plot` once in either profile. It does not submit
 the generated list or require a device runtime.
 
+[`text_relative`](docs/text.md#bank-free-relative-programs) (since 0.1.7) adds `text`
+and `src/text_relative.c`, without `resident`, `text_resident` or `vdp`.
+Use `AGONVEC_CPPFLAGS` for all sources: `AGONVEC_TEXT_RELATIVE` or
+`AGONVEC_TEXT_RESIDENT` enables one shared encoder in `src/text.c`.
+The absolute-only selection omits the encoder and the relative writers.
+
 [Text fields](docs/text-fields.md) add `text`; `scores_view` adds
 `text_fields` and `scores`. Select `text_resident` to combine `text_fields`
 and `resident`. Apply `AGONVEC_CPPFLAGS` to all sources since this selection
@@ -287,7 +300,9 @@ The [initials editor](docs/scoreedit.md) adds `scores`. Its input and tick
 helpers are inline. `scoreedit_view` adds `scoreedit` and `text`, including
 `display`, `font` and `plot`. Neither selection adds MOS or file access.
 
-The [VDP transport](docs/vdp.md) selects only `src/vdp.c`. It needs
+The [VDP transport](docs/vdp.md) selects only `src/vdp.c`, including
+[split mode transitions](docs/vdp.md#externally-synchronized-mode-transitions)
+since 0.1.7. It needs
 `mos_puts`, `mos_sysvars` and the startup `sys_vars` pointer on ADL.
 With agondev 0.23 the object also references `__lsub` and `__lcmpu`
 for measured deadlines, even when only the ordinary API is used.

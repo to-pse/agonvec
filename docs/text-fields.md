@@ -70,8 +70,9 @@ only when the caller reserves all ten IDs until release and may overwrite
 their contents. [Exclusive setup](resident.md#exclusive-setup) skips
 all probes. Its GP does not verify that any glyph exists or is correct.
 
-Both initializers compile the same paths at the origin and convert the
-commands to relative PLOTs in place, one glyph at a time. Both require
+Both initializers share the [bank-free encoder](text.md#bank-free-relative-programs)
+and convert commands to relative PLOTs in place, one glyph at a time.
+`text_resident` alone omits the public relative writers. Both initializers require
 one final GP exchange before use. Each visible character then costs
 12 bytes: an absolute MOVE and a CALL. Only the cell origin is transformed
 at draw time. The glyph uses the current graphics colour. The actual VDP

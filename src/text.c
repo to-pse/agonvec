@@ -3,6 +3,7 @@
  * Scaling and dot geometry adapted from AGONZONE src/vector_hud.inc
  * and AGONOIDS src/vectorfont.c. */
 #include "text_internal.h"
+#include "plot_internal.h"
 
 bool av_text_prepare(av_text_size *size, const av_display *display, unsigned height)
 {
@@ -70,25 +71,31 @@ av_text_result av_text_glyph(av_plot_writer *w, const av_text_size *size,
 av_text_result av_text_write(av_plot_writer *w, const av_text_size *size,
                              const av_text_layout *layout, const char *text, size_t length)
 {
-    av_font_extent extent;
-    if (!av_font_measure(&size->metrics, length, &extent)) return AV_TEXT_RANGE;
-    int dx = layout->dx + av_font_offset(extent.width, layout->horizontal);
-    int y = av_display_y(layout->y, av_font_offset(extent.height, layout->vertical));
-    av_plot_writer out = *w;
-    for (; length; --length, dx += size->metrics.advance) {
-        char c = *text++;
-        if (c == ' ' || (layout->policy == AV_TEXT_SKIP_EXTRA && (c == ',' || c == ';')))
-            continue;
-        av_glyph glyph = av_font_lookup(c);
-        if (!glyph) {
-            if (layout->policy != AV_TEXT_QUESTION) continue;
-            glyph = av_font_lookup('?');
+    return av_text_line(w, size, layout, text, length, emit);
+}
+
+#if defined(AGONVEC_TEXT_RELATIVE) || defined(AGONVEC_TEXT_RESIDENT)
+/* Compile at the origin with no MOVE suppression at entry, then convert
+ * only this glyph in place. Local endpoints fit one byte. DOT_FILL is
+ * already relative and leaves the pen at the bottom right. */
+av_text_result av_text_program(av_plot_writer *w, const av_text_size *size, av_glyph glyph)
+{
+    uint8_t *p = w->next;
+    av_plot_invalidate(w);
+    av_text_result result = emit(w, size, glyph, 0, 0);
+    if (result != AV_TEXT_OK) return result;
+    int x = 0, y = 0;
+    for (; p < w->next; p += 6) {
+        if (p[1] == AV_PLOT_DOT_FILL) {
+            x += p[2];
+            y += p[4];
+        } else {
+            int nx = p[2], ny = p[4];
+            av_plot_pack(p, p[1] - 4, nx - x, ny - y);
+            x = nx;
+            y = ny;
         }
-        if ((unsigned)(dx - INT16_MIN) > UINT16_MAX) return AV_TEXT_RANGE;
-        int x = av_display_x(&size->display, layout->x, dx);
-        av_text_result result = emit(&out, size, glyph, x, y);
-        if (result != AV_TEXT_OK) return result;
     }
-    *w = out;
     return AV_TEXT_OK;
 }
+#endif

@@ -15,25 +15,6 @@ static const uint8_t slots[] = {
     ['&'-'!'] = 45, [','-'!'] = 46, [';'-'!'] = 47
 };
 
-/* Compile the direct geometry at the origin, then convert in place.
- * All local endpoints are nonnegative and fit one byte. DOT_FILL is
- * already relative and leaves the pen at the bottom right. */
-static void relative(uint8_t *p, const uint8_t *end)
-{
-    int x = 0, y = 0;
-    for (; p < end; p += 6) {
-        if (p[1] == AV_PLOT_DOT_FILL) {
-            x += p[2];
-            y += p[4];
-        } else {
-            int nx = p[2], ny = p[4];
-            av_plot_pack(p, p[1] - 4, nx - x, ny - y);
-            x = nx;
-            y = ny;
-        }
-    }
-}
-
 static bool init(av_text_field *field, av_vdp *vdp, unsigned first,
                  const av_display *display, unsigned height, unsigned count, bool exclusive)
 {
@@ -50,12 +31,11 @@ static bool init(av_text_field *field, av_vdp *vdp, unsigned first,
         unsigned j = 0;
         while (j < sizeof slots && slots[j] != i) ++j;
         if (j == sizeof slots) return false;
-        av_plot_reset(&w);
-        /* The bounded writer emits only complete six-byte PLOTs. */
-        if (av_text_glyph(&w, &field->size, av_font_lookup('!' + j), 0, 0) != AV_TEXT_OK ||
+        av_plot_reuse(&w);
+        av_glyph glyph = av_font_lookup('!' + j);
+        if (!glyph || av_text_program(&w, &field->size, glyph) != AV_TEXT_OK ||
             !av_plot_size(&w))
             return false;
-        relative(data, w.next);
         if (!av_resident_upload(&field->bank, data, av_plot_size(&w))) return false;
     }
     return true;

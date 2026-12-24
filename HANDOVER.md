@@ -1,6 +1,6 @@
 # Development handover
 
-The 0.1.6 development tree provides startup configuration, CLI parsing,
+The 0.1.7 development tree provides startup configuration, CLI parsing,
 Development-only benchmark control, direct PLOT output, display geometry,
 vector font data with logical metrics, direct text output, highscore tables,
 an in-memory highscore file codec, MOS score persistence, timing, input,
@@ -9,6 +9,24 @@ text fields, resident glyphs, a shared score page, VDP audio and a game RNG.
 AGONOIDS and AGONZONE use selected modules. Read [DESIGN.md](DESIGN.md)
 for constraints and [ROADMAP.md](ROADMAP.md#development-version-history)
 for the version history. Consumer version pins are updated separately.
+
+New in 0.1.7: select [`text_relative`](docs/text.md#bank-free-relative-programs)
+for prepared glyph bytes or a cell MOVE followed by relative strokes.
+Use `AGONVEC_CPPFLAGS` throughout. `text_resident` shares the encoder in
+`text.o` without linking `text_relative.o`. Keep `text` alone for absolute
+output. The [split VDP calls](docs/vdp.md#externally-synchronized-mode-transitions)
+require external completion. Drain measured GP first; after a terminal
+fault call split leave once and preserve the error. Existing bundled mode
+calls still drain automatically.
+
+An isolated AGONOIDS 0.1.7 pin check kept `text_resident`, one encoder,
+one `resident_io.o` and bundled mode calls. Both binaries grew by 62 B
+over 0.1.6. W1 with sound matched all states, MOS packets, measured
+instructions, model cycles and peak stack. The four font banks took
+83,228 fewer instructions to prepare. For adoption, add `resident_io.o`
+to the header dependency rules, track `src/resident_internal.h` there
+and in build provenance, and include the transitive `config.h` and
+`env.h` dependencies of display and text users.
 
 [Numbered CSV](docs/csv.md) supports AGONRUNTIME-ADDON 0.1.2 and 0.1.5.
 AGONOIDS Development uses the optional [schema-2 exporter](docs/benchmark-csv.md).
@@ -60,9 +78,6 @@ ownership and failure checks. Emergency CLEAR is terminal and group-only.
 The manifest includes `resident_io.c` once for either or both selections.
 Keep `resident` for automatic GP banks. Update manual source and provenance
 lists for the shared source and `src/resident_internal.h`.
-An isolated AGONOIDS build with the 0.1.6 pin linked the bank core once
-without group management. Its W1 run with sound matched the 0.1.5 state
-digest, MOS packets, measured instruction count and observed stack peak.
 
 [VDP transport](docs/vdp.md): one stream owner, one pending GP. Send
 1…65,535 bytes directly, then reuse the CPU buffer. Drain before external
