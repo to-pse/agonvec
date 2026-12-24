@@ -36,7 +36,8 @@ adl_dir := build/adl/$(CONFIG)$(selection)
 sources := $(patsubst $(AGONVEC_ROOT)/%,%,$(AGONVEC_SOURCES))
 host_sources := $(filter-out $(AGONVEC_audio_SOURCES) $(AGONVEC_mos_env_SOURCES) $(AGONVEC_scorestore_SOURCES) \
                             $(AGONVEC_input_SOURCES) $(AGONVEC_rng_SOURCES) $(AGONVEC_vdp_SOURCES) \
-                            $(AGONVEC_resident_SOURCES) $(AGONVEC_csv_SOURCES) $(AGONVEC_csv_wide_SOURCES) \
+                            $(AGONVEC_resident_SOURCES) $(AGONVEC_resident_group_SOURCES) \
+                            $(AGONVEC_csv_SOURCES) $(AGONVEC_csv_wide_SOURCES) \
                             $(AGONVEC_report_meta_SOURCES) $(AGONVEC_report_platform_SOURCES) \
                             $(AGONVEC_benchmark_csv_SOURCES),$(sources))
 ifneq ($(filter text_resident,$(modules)),)
@@ -194,6 +195,19 @@ ifneq ($(filter resident,$(modules)),)
 adl_programs += res20
 $(adl_dir)/res20.bin: test_wrap := --wrap=_mos_puts --wrap=_av_vdp_cursor
 endif
+ifneq ($(filter resident_group,$(modules)),)
+adl_programs += res28
+$(adl_dir)/res28.bin: test_wrap := --wrap=_mos_puts
+group_test_objs := $(addprefix $(host_dir)/,tests/host/resident_group.o src/resident_group.o src/resident_io.o src/vdp.o)
+$(host_dir)/src/resident_group.o $(host_dir)/tests/host/resident_group.o: common += -Itests/host/vdp
+test: test-resident-group
+.PHONY: test-resident-group
+test-resident-group: $(host_dir)/test-resident-group
+	$<
+$(host_dir)/test-resident-group: $(group_test_objs)
+	$(HOST_CC) $^ -o $@
+-include $(group_test_objs:.o=.d)
+endif
 ifneq ($(filter text_fields,$(modules)),)
 adl_programs += text21
 text21_objs := $(addprefix $(host_dir)/,tests/host/text21.o src/text_fields.o src/text.o \
@@ -203,7 +217,7 @@ text21_objs += $(host_dir)/src/scores_view.o $(host_dir)/src/scores.o
 $(adl_dir)/tests/adl/text21.o $(host_dir)/tests/host/text21.o: common += -DTEST_SCORES_VIEW
 endif
 ifneq ($(filter text_resident,$(modules)),)
-text21_objs += $(addprefix $(host_dir)/src/,text_resident.o resident.o vdp.o)
+text21_objs += $(addprefix $(host_dir)/src/,text_resident.o resident.o resident_io.o vdp.o)
 $(host_dir)/tests/host/text21.o: common += -Itests/host/vdp
 $(adl_dir)/text21.bin: test_wrap := --wrap=_mos_puts --wrap=_av_vdp_cursor
 endif
@@ -264,7 +278,7 @@ residenttest_bin := build/adl/$(CONFIG)/residenttest.bin
 $(residenttest_bin): $(adl_dir)/tests/interactive/residenttest.o
 -include $(adl_dir)/tests/interactive/residenttest.d
 
-resident_test_objs := $(addprefix $(host_dir)/,tests/host/resident.o src/resident.o src/vdp.o src/plot.o)
+resident_test_objs := $(addprefix $(host_dir)/,tests/host/resident.o src/resident.o src/resident_io.o src/vdp.o src/plot.o)
 $(host_dir)/tests/host/resident.o: common += -Itests/host/vdp
 test: test-resident
 .PHONY: test-resident

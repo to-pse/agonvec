@@ -4,7 +4,7 @@ AGONVEC_ROOT := $(dir $(lastword $(MAKEFILE_LIST)))..
 AGONVEC_CPPFLAGS := -I$(AGONVEC_ROOT)/include
 
 # Register each module with an explicit, root-relative source list.
-AGONVEC_AVAILABLE := audio benchmark benchmark_csv cli clock config csv csv_wide decimal display font input input_auto input_cli mos_env plot report_meta report_platform resident rng scorecodec scoreedit scoreedit_view scores scores_view scorestore stats text text_fields text_resident vdp
+AGONVEC_AVAILABLE := audio benchmark benchmark_csv cli clock config csv csv_wide decimal display font input input_auto input_cli mos_env plot report_meta report_platform resident resident_group rng scorecodec scoreedit scoreedit_view scores scores_view scorestore stats text text_fields text_resident vdp
 AGONVEC_audio_SOURCES := src/audio.c
 AGONVEC_benchmark_SOURCES := src/benchmark.c
 AGONVEC_benchmark_csv_SOURCES := src/benchmark_csv.c
@@ -24,7 +24,8 @@ AGONVEC_input_auto_SOURCES := src/input_auto.c
 AGONVEC_input_cli_SOURCES := src/input_cli.c
 AGONVEC_mos_env_SOURCES := src/mos_env.c src/mos_lookup.asm
 AGONVEC_plot_SOURCES := src/plot.c
-AGONVEC_resident_SOURCES := src/resident.c
+AGONVEC_resident_SOURCES := src/resident.c src/resident_io.c
+AGONVEC_resident_group_SOURCES := src/resident_group.c
 AGONVEC_rng_SOURCES := src/rng_adl.asm
 AGONVEC_rng_HOST_SOURCES := src/rng.c
 AGONVEC_scorecodec_SOURCES := src/scorecodec.c
@@ -76,7 +77,12 @@ ifneq ($(filter text_fields,$(AGONVEC_SELECTED)),)
 AGONVEC_SELECTED := $(sort $(AGONVEC_SELECTED) text)
 endif
 ifneq ($(filter resident,$(AGONVEC_SELECTED)),)
-AGONVEC_SELECTED := $(sort $(AGONVEC_SELECTED) plot vdp)
+AGONVEC_SELECTED := $(sort $(AGONVEC_SELECTED) plot)
+else
+AGONVEC_resident_group_SOURCES += src/resident_io.c
+endif
+ifneq ($(filter resident resident_group,$(AGONVEC_SELECTED)),)
+AGONVEC_SELECTED := $(sort $(AGONVEC_SELECTED) vdp)
 AGONVEC_CPPFLAGS += -DAGONVEC_RESIDENT=1
 endif
 ifneq ($(filter scoreedit_view,$(AGONVEC_SELECTED)),)

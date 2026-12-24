@@ -1,4 +1,4 @@
-"""Verify resident packets with a local buffer fixture and live GP on Fab CLI."""
+"""Verify resident fixtures on Fab CLI."""
 # SPDX-License-Identifier: GPL-3.0-or-later
 from pathlib import Path
 import shutil
@@ -10,11 +10,11 @@ from check_env import boot
 
 if __name__ == "__main__":
     if len(sys.argv) < 5 or "--mos" not in sys.argv[2:]:
-        sys.exit("Usage: check_resident.py {res20,text21}.bin [LOADER ...] CLI --mos MOS3.BIN")
+        sys.exit("Usage: check_resident.py {res20,res28,text21}.bin [LOADER ...] CLI --mos MOS3.BIN")
     binary = Path(sys.argv[1]).resolve()
     name = binary.stem.lower()
-    if name not in ("res20", "text21"):
-        sys.exit("Expected res20.bin or text21.bin")
+    if name not in ("res20", "res28", "text21"):
+        sys.exit("Expected res20.bin, res28.bin or text21.bin")
     with tempfile.TemporaryDirectory(dir=binary.parent) as tmp:
         sd = Path(tmp)
         shutil.copyfile(binary, sd / (name + ".bin"))

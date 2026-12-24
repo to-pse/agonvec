@@ -192,7 +192,8 @@ bool av_vdp_pixel_measured(av_vdp *vdp, bool flush, av_vdp_fence *fence)
 bool av_vdp_cursor(av_vdp *vdp, uint8_t *x, uint8_t *y)
 {
     static const uint8_t query[] = {23, 0, 0x82};
-    if (!av_vdp_drain(vdp)) return false;
+    /* The preceding literal print already established an idle channel. */
+    if (vdp->status != AV_VDP_OK) return false;
     sys_vars->vdp_pflags &= ~vdp_pflag_cursor;
     av_tick start = av_mos_now();
     mos_puts((const char *)query, sizeof query, 0);

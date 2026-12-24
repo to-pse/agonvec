@@ -6,7 +6,7 @@ candidate. Prefer a tested game-local path when sharing would cost more.
 
 ## What exists
 
-The 0.1.5 development tree builds selected sources with agondev 0.23.
+The 0.1.6 development tree builds selected sources with agondev 0.23.
 Both games use selected modules. Z = AGONZONE (perspective 3D), A = AGONOIDS
 (wrapped 2D), S = a **prospective** side-scrolling vector game. Every S
 entry is a hypothesis.
@@ -36,7 +36,8 @@ entry is a hypothesis.
 | [`scoreedit`](docs/scoreedit.md) | Explicit levels, key and ticks → three initials and finish reason; adds `scores`, uses inline input and timing | Z/A/S, initials entry, both builds | 732 B code + 44 B constants; 20 B state |
 | [`scoreedit_view`](docs/scoreedit.md#optional-vector-view) | Editor, score and tick → bounded vector page; adds `scoreedit` and `text` | Z/A/S, redraw, both builds | 933 B code + 110 B constants; 4,542 B sufficient for output |
 | [`vdp`](docs/vdp.md) | Ordered byte spans, swap, mode setup and bounded GP/point fences with optional U32 timing | Z/A/S, both builds | 1,324 B code + 27 B constants; 8 B state, optional 8 B caller timestamps |
-| [`resident`](docs/resident.md) | Checked banks with COPY_REF, exclusive WRITE banks and batched calls; adds `plot` and `vdp` | Z/A/S, both builds | 1,738 B code + 3 B constants, 142 B cursor support; 9 B per bank |
+| [`resident`](docs/resident.md) | Checked or exclusive banks with automatic GP and batched calls; adds `plot` and `vdp` | Z/A/S, both builds | 1,508 B code + 2 B constants, plus shared support; 9 B per bank |
+| [`resident_group`](docs/resident.md#externally-fenced-groups) | Disjoint ranges, cross-range COPY_REF, prepared packets and caller-selected fences; adds `vdp` | Z/S, both builds | 2,577 B code plus shared support; 8 B per group + 7 B per range |
 | [`text_fields`](docs/text-fields.md) | Reusable byte spans and padded 32-bit numbers; adds `text` | Z/A/S, both builds | 216 B code, 16 B per field; 325 B code and 25 B per field with resident support |
 | [`text_resident`](docs/text-fields.md#resident-setup) | Checked or exclusive relative glyph banks and MOVE/CALL; adds `text_fields` and `resident` | Z/A/S, both builds | 1,724 B code + 62 B constants; 10, 45 or 47 IDs per bank |
 | [`scores_view`](docs/text-fields.md#highscore-page) | Top ten in the current colour; adds `scores` and `text_fields` | Z/A/S, redraw, both builds | 651 B code + 69 B constants; up to 1,968 B output with resident fields |
@@ -44,7 +45,8 @@ entry is a hypothesis.
 | [`rng`](docs/rng.md) | Seeded 16-bit draws and multiply-high bounds; independent | Future games, both builds | 152 B code; 4 B per stream |
 
 These are object or state sizes at `-Oz`, not additive binary forecasts.
-All twenty-six modules have zero mutable static data. Enabling
+The resident selections share `resident_io` (251 B code + 1 B constant)
+and cursor support (135 B above `vdp`), with no mutable static data. Enabling
 `benchmark` added 1,063 B to the CLI smoke binary including optional-value
 support and one extra helper. Using only profiles adds no run-controller
 code. See [build selections](BUILD.md) and [run semantics](docs/benchmark.md).
@@ -53,6 +55,7 @@ code. See [build selections](BUILD.md) and [run semantics](docs/benchmark.md).
 
 | Version | Change |
 |---|---|
+| 0.1.6 | Added optional [externally fenced resident groups](docs/resident.md#externally-fenced-groups) and shared resident I/O. Existing bank API, layout and automatic GP retained. |
 | 0.1.5 | Optional [measured VDP fences](docs/vdp.md#optional-measured-fences), coherent U32 sampling and first-probe classification. Existing transport layout and ordinary paths retained. |
 | 0.1.4 | Optimized the resident text writer. |
 | 0.1.3 | Added exclusive resident banks and extended build metadata capacity. |

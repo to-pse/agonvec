@@ -1,9 +1,19 @@
 # Resident VDP lists
 
-Select `resident` and include [`<agonvec/resident.h>`](../include/agonvec/resident.h).
-This adds [PLOT](plot.md) and [VDP transport](vdp.md). The caller owns a
-zero-initialized `av_resident` (9 bytes on ADL) per contiguous ID range
-and one shared `av_vdp`. Use the manifest's flags when compiling `vdp.c`.
+Choose a submission policy:
+
+| Module | Storage on ADL | Completion |
+|---|---|---|
+| `resident` · [`resident.h`](../include/agonvec/resident.h) | 9 B per contiguous bank | Automatic GP on final upload and release. Includes [PLOT](plot.md) CALL helpers. |
+| `resident_group` · [`resident_group.h`](../include/agonvec/resident_group.h) | 8 B per group + 7 B per range | [Externally fenced](#externally-fenced-groups), explicit ownership, prepared packets. No PLOT dependency. |
+
+Both use **one** initialized [VDP transport](vdp.md) (8 B on ADL).
+Serialize all users and reserve disjoint IDs across banks, groups and
+other VDP resources. Use the manifest flags for every source. Both modules
+share `resident_io.c` and the private cursor query; selecting the bank
+alone does not link group management. There is no heap, global registry
+or copy of the resident programs. The existing bank interface, layout,
+limits and automatic synchronization still apply.
 
 ## Choosing a bank
 
@@ -127,6 +137,116 @@ of uploaded lists.
   release. A partial packet, lost marker reply or lost final GP leaves
   VDP contents uncertain. Even with `owned == 0`, a failed bank cannot
   be reinitialized to bypass the error.
+
+## Externally fenced groups
+
+Available since **0.1.6**. Select `resident_group` and include
+`<agonvec/resident_group.h>`. A group manages **submission**;
+it has no implicit completion, READY transition or rendering path. Use
+`av_resident_group_init(&g, &v, ranges, count)` on a zeroed or released
+group. Supply 1…255 writable descriptors in ascending ID order, each
+covering 1…255 consecutive IDs below 65535. Initialization validates the
+entire plan before resetting the prefixes. It claims nothing. Keep the
+descriptors and transport alive, exclusive to their owner and unmodified
+until release. Never copy a live group.
+
+```c
+av_resident_group g = {0};
+av_resident_range ranges[] = {
+    {.first = 100, .count = 8, .mode = AV_RESIDENT_SOURCE},
+    {.first = 108, .count = 1, .mode = AV_RESIDENT_CHECKED}, /* optional page */
+    {.first = 120, .count = 4, .mode = AV_RESIDENT_SOURCE},
+    {.first = 124, .count = 2, .mode = AV_RESIDENT_CHECKED}  /* views */
+};
+```
+
+In this plan, 109…119 are inaccessible. Each range advances independently;
+108 can be claimed after 125, or never. Use singleton ranges for any
+independently scheduled IDs. The two private counters per range distinguish
+the owned prefix from its filled prefix:
+
+- `AV_RESIDENT_CHECKED` and `AV_RESIDENT_SOURCE`: claim the next ID with
+  `av_resident_group_claim(&g, id)`. The [hidden-page requirements](#checked-setup-on-a-hidden-page)
+  apply. The 0 → CREATE → 1 transition adds an owned marker. Fill it by
+  WRITE or COPY_REF before claiming the next ID in that range. A marker
+  is never a source. The optional trailing HOME is a separate
+  `av_resident_group_home(&g)` call, also possible after a local conflict.
+- Only a **filled SOURCE** slot with a lower ID in this group can appear
+  in a COPY_REF list. Repeats and references across ranges are allowed.
+  SOURCE slots cannot be replaced. `CHECKED` slots can be replaced without
+  another claim but cannot serve as sources. This keeps release order
+  independent of upload order without storing a dependency graph.
+- `AV_RESIDENT_EXCLUSIVE`: reserve the whole range as for an exclusive
+  bank. WRITE directly to the next ID or replace a filled one. Only a
+  complete submission extends ownership. No claim, literal checks or
+  references in either direction.
+
+### Wire formats
+
+All functions return `bool`. Borrow readable, immutable spans until return;
+keep them separate from live state. Lengths and IDs on the wire are
+little-endian 16-bit words. Each buffer command begins `23,0,0xA0,idLo,idHi,op`.
+
+| Call after ownership checks | MOS writes |
+|---|---|
+| `av_resident_group_write(&g, id, block, size)` | One block: CLEAR (op 2), WRITE (op 0), length and **exactly** that many data bytes. Total 15…65535 B. |
+| `av_resident_group_write_spans(&g, id, NULL, header, data, n)` | Combined 14 B CLEAR + WRITE header, then original data. |
+| `av_resident_group_write_spans(&g, id, clear, header, data, n)` | Separate 6 B CLEAR, 8 B WRITE header, original data. |
+| `av_resident_group_view(&g, id, block, size)` | One COPY_REF (op `0x19`), one or more source words, final `0xffff`. Total even, 10…65534 B. |
+
+Before any output the library checks **both** WRITE target IDs, framing,
+opcodes and length, or the view target, every source and the terminator.
+Supply the stated fixed header sizes; payload semantics and safe executable
+lists remain the caller's responsibility. Split payloads may be 1…65535 B.
+`av_resident_group_verify(&g, id, n)` checks a filled checked slot by
+literal print and cursor query. Use it only for lists known to fit the
+literal viewport (1…4719 B); never print a large replay to test its size.
+Individual point uploads may instead be checked together through a view.
+Filled means submitted, not verified. Validate expanded lengths before
+using commands that depend on them, including inline SETs.
+
+### Completion and cleanup
+
+An outstanding GP rejects group I/O without touching the stream. Complete
+it explicitly, using the original U32 anchor and gate for a measured GP
+([AV27 contract](vdp.md#optional-measured-fences)). Do this **before**
+using a legacy bank or any other automatic sender too.
+
+Choose the boundary and fence in the caller. For example, after all
+required ranges have succeeded, restore HOME once if needed and call:
+
+```c
+av_vdp_fence f;
+f.start = av_vdp_now();
+bool complete = av_vdp_pixel_measured(&v, true, &f);
+/* Only on success: elapsed = (uint32_t)(f.end - f.start). */
+```
+
+This sends one 3 B flush and one 7 B point request. Use the same sequence
+once after submitting **all** releases. A page replacement can use just
+WRITE, verify and HOME, relying on the caller's next normal boundary.
+No group operation requests GP, drains, starts a clock for completion or
+adds a drawing fence. The caller decides when a submitted program can run.
+
+- An invalid argument or pending GP leaves the group intact. `LOADING`
+  stays active across external fences. A failed claim (`AV_RESIDENT_BUSY`)
+  or length mismatch (`AV_RESIDENT_VERIFY`) stops further setup. Discard
+  unsent uses, restore HOME if needed and release the owned prefixes,
+  including any confirmed but unfilled markers.
+- `av_resident_group_clear(&g, id)` starts teardown and accepts only the
+  highest owned ID. `av_resident_group_release(&g)` submits all remaining
+  CLEARs in descending order and returns to `AV_RESIDENT_EMPTY`. This is
+  submission only. Complete the selected external fence before reusing IDs
+  or starting a new group. A local abort uses the same release path.
+- After `AV_VDP_TIMEOUT` or `AV_VDP_MISMATCH` stop normal output. Only
+  `av_resident_group_emergency(&g)` can still submit remaining CLEARs
+  for that group. Like mode restoration this is best effort. Each returned
+  CLEAR retires one owned ID, including during interrupted release. No
+  unconfirmed CREATE, unused exclusive slot or already submitted CLEAR is
+  included. No query, HOME, error reset or retry. A partial packet or lost
+  reply leaves actual VDP state uncertain. The group is terminal
+  (`AV_RESIDENT_TRANSPORT`); the shared transport retains the original
+  fault. This exception does not apply to ordinary banks.
 
 ## Visual check
 

@@ -31,6 +31,7 @@ make AGONVEC_MODULES=scoreedit test-scoreedit adl       # editor logic and edit1
 make AGONVEC_MODULES=scoreedit_view test-scoreedit adl  # include both vector layouts
 make AGONVEC_MODULES=vdp test adl               # ordered transport and vdp19.bin
 make AGONVEC_MODULES=resident test-resident adl # resident packets and res20.bin
+make AGONVEC_MODULES=resident_group test-resident-group adl # external fences and res28.bin
 make residenttest                              # manual graphical comparison
 make AGONVEC_MODULES=scores_view test-text21 adl # direct fields and score page
 make AGONVEC_MODULES="text_resident scores_view" test-text21 adl
@@ -105,6 +106,8 @@ python3 -B tests/adl/check_rng.py build/adl/release/rng/rng23.bin \
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 python3 -B tests/adl/check_resident.py build/adl/release/plot-resident-vdp/res20.bin \
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
+python3 -B tests/adl/check_resident.py build/adl/release/resident_group-vdp/res28.bin \
+    /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 python3 -B tests/adl/check_resident.py \
     build/adl/release/display-font-plot-resident-scores-scores_view-text-text_fields-text_resident-vdp/text21.bin \
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
@@ -140,6 +143,9 @@ It does not verify graphics, physical swap timing or hardware throughput.
 VDP buffers locally and sends GP to Fab CLI. It exercises checked claims,
 exclusive replacement and reverse prefix cleanup. The host `test-resident`
 also injects GP timeouts, mismatches and a failure between header and data.
+`res28` wraps MOS writes and uses local sysvars, echo and U32 time. It
+checks packet boundaries, cross-range references, a late page, a 20000-byte
+replay, measured completion, pending rejection and emergency cleanup.
 For the [visual comparison](docs/resident.md#visual-check)
 use `make residenttest` and `RUNBIN residenttest.bin` on graphical Fab or
 hardware. The unwrapped binary is `build/adl/release/residenttest.bin`
@@ -287,8 +293,11 @@ With agondev 0.23 the object also references `__lsub` and `__lcmpu`
 for measured deadlines, even when only the ordinary API is used.
 The host fixture substitutes MOS and links `plot` to exercise early flush.
 
-[Resident lists](docs/resident.md) add `plot`, `vdp` and a private bounded
-cursor query. Apply `AGONVEC_CPPFLAGS` to all sources for this selection.
+[Resident banks](docs/resident.md) add `plot` and `vdp`. `resident_group` (since 0.1.6)
+selects only `vdp` as a dependency. Either selection includes
+`src/resident_io.c` once and enables the private bounded cursor query.
+Apply `AGONVEC_CPPFLAGS` to all sources. With agondev 0.23 check `__iand`
+and `__ixor` in reduced runtimes for the group selection.
 
 [Audio](docs/audio.md) adds `vdp` and enables its bounded setup reply
 path with `AGONVEC_AUDIO`. Use the manifest flags for both sources.

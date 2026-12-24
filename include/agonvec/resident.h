@@ -11,7 +11,8 @@ enum {
     AV_RESIDENT_LOADING_EXCLUSIVE, AV_RESIDENT_RELEASING
 };
 
-/* Literal length probes must stop before the scrolling bottom row. */
+/* Limit for both legacy bank modes and for literal length probes. For
+ * externally fenced groups and larger unprobed spans see resident_group.h. */
 enum { AV_RESIDENT_MAX_BYTES = 80 * 59 - 1 };
 
 /* Zero-initialize. One ascending ID range on an exclusive VDP stream.

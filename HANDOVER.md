@@ -1,6 +1,6 @@
 # Development handover
 
-The 0.1.5 development tree provides startup configuration, CLI parsing,
+The 0.1.6 development tree provides startup configuration, CLI parsing,
 Development-only benchmark control, direct PLOT output, display geometry,
 vector font data with logical metrics, direct text output, highscore tables,
 an in-memory highscore file codec, MOS score persistence, timing, input,
@@ -51,6 +51,19 @@ releasing the whole bank, also after partial setup. `res20` uses simulated
 buffers and real GP. Run `make residenttest` for the pending graphical
 check of pixel colour, swaps, repeated calls, trails and Esc cleanup.
 
+New in 0.1.6: select `resident_group` for
+[externally fenced groups](docs/resident.md#externally-fenced-groups).
+Plan lower, immutable source ranges and separate replaceable slots.
+Complete measured GP before group I/O. The caller owns
+the shared setup and release fences; use `res28` for scripted packet,
+ownership and failure checks. Emergency CLEAR is terminal and group-only.
+The manifest includes `resident_io.c` once for either or both selections.
+Keep `resident` for automatic GP banks. Update manual source and provenance
+lists for the shared source and `src/resident_internal.h`.
+An isolated AGONOIDS build with the 0.1.6 pin linked the bank core once
+without group management. Its W1 run with sound matched the 0.1.5 state
+digest, MOS packets, measured instruction count and observed stack peak.
+
 [VDP transport](docs/vdp.md): one stream owner, one pending GP. Send
 1…65,535 bytes directly, then reuse the CPU buffer. Drain before external
 output and at boundaries even without a send. GP and point waits have
@@ -59,7 +72,7 @@ Stop on mismatch or timeout. Leave attempts mode 0 and cursor on without
 clearing the fault. `vdp19` checks live GP wrap and the missing point reply
 under Fab CLI. Verify real drawing fences and mode transitions separately.
 
-New in 0.1.5: [measured fences](docs/vdp.md#optional-measured-fences)
+Since 0.1.5, [measured fences](docs/vdp.md#optional-measured-fences)
 use the same 8-byte ADL transport. Keep `av_vdp_fence.start` across
 `av_vdp_request_measured` and `av_vdp_drain_measured`. Use `av_vdp_now`
 for coherent U32 timestamps. Pass the gate for asynchronous completion
