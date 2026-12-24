@@ -6,7 +6,7 @@ candidate. Prefer a tested game-local path when sharing would cost more.
 
 ## What exists
 
-The 0.1.7 development tree builds selected sources with agondev 0.23.
+The 0.1.8 development tree builds selected sources with agondev 0.23.
 Both games use selected modules. Z = AGONZONE (perspective 3D), A = AGONOIDS
 (wrapped 2D), S = a **prospective** side-scrolling vector game. Every S
 entry is a hypothesis.
@@ -42,7 +42,9 @@ entry is a hypothesis.
 | [`text_fields`](docs/text-fields.md) | Reusable byte spans and padded 32-bit numbers; adds `text` | Z/A/S, both builds | 216 B code, 16 B per field; 325 B code and 25 B per field with resident support |
 | [`text_resident`](docs/text-fields.md#resident-setup) | Checked or exclusive relative glyph banks and MOVE/CALL; adds `text_fields` and `resident` | Z/A/S, both builds | 1,380 B code + 62 B constants plus shared encoder; 10, 45 or 47 IDs per bank |
 | [`scores_view`](docs/text-fields.md#highscore-page) | Top ten in the current colour; adds `scores` and `text_fields` | Z/A/S, redraw, both builds | 651 B code + 69 B constants; up to 1,968 B output with resident fields |
-| [`audio`](docs/audio.md) | Checked voice plan, envelopes, ordered notes and updates; adds `vdp` | Z/A/S, setup and events, both builds | 2,879 B code + 27 B constants, 201 B transport support; 17 B state + 5 B per voice and ≥15 B wire span |
+| [`audio`](docs/audio.md) | Checked voice plan, envelopes, ordered notes and updates with automatic fences; adds `vdp` | A/S, setup and events, both builds | 2,902 B code + 27 B constants, 201 B transport support; 17 B state + 5 B per voice and ≥15 B wire span |
+| [`audio_external`](docs/audio.md#external-synchronization) | Caller-controlled submission, explicit IDLE and retrigger, split release; adds `vdp` | Z/S, setup and events, both builds | 3,128 B code + 27 B constants; 22 B state + 5 B per voice and ≥max(15, 5 × count) B wire span |
+| [`audio_diagnostics`](docs/audio.md#development-probes) | Cursor barrier and checked status, IDLE and PLAY; selects `audio_external` | Z/S, Development only | 653 B above `audio_external`, same owner |
 | [`rng`](docs/rng.md) | Seeded 16-bit draws and multiply-high bounds; independent | Future games, both builds | 152 B code; 4 B per stream |
 
 These are object or state sizes at `-Oz`, not additive binary forecasts.
@@ -58,6 +60,7 @@ code. See [build selections](BUILD.md) and [run semantics](docs/benchmark.md).
 
 | Version | Change |
 |---|---|
+| 0.1.8 | Added [externally synchronized audio](docs/audio.md#external-synchronization) and [Development probes](docs/audio.md#development-probes). Both audio paths share the voice and packet core. Automatic audio API and GP behavior retained. |
 | 0.1.7 | Added [bank-free relative text](docs/text.md#bank-free-relative-programs) with a shared resident glyph encoder and [externally synchronized split mode transitions](docs/vdp.md#externally-synchronized-mode-transitions). Absolute text and bundled mode APIs retained. |
 | 0.1.6 | Added optional [externally fenced resident groups](docs/resident.md#externally-fenced-groups) and shared resident I/O. Existing bank API, layout and automatic GP retained. |
 | 0.1.5 | Optional [measured VDP fences](docs/vdp.md#optional-measured-fences), coherent U32 sampling and first-probe classification. Existing transport layout and ordinary paths retained. |

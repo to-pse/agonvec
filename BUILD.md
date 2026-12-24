@@ -38,6 +38,8 @@ make AGONVEC_MODULES=scores_view test-text21 adl # direct fields and score page
 make AGONVEC_MODULES="text_resident scores_view" test-text21 adl
 make texttest                                  # manual text and score comparison
 make AGONVEC_MODULES=audio test-audio adl       # audio packets and audio22.bin
+make AGONVEC_MODULES=audio_external test-audio-external adl  # audio30.bin
+make CONFIG=development AGONVEC_MODULES=audio_diagnostics test-audio-external adl
 make audiotest                                 # manual sound check
 make AGONVEC_MODULES=rng test adl               # RNG vectors, period and rng23.bin
 make AGONVEC_MODULES=decimal test adl           # bounded decimal fields only
@@ -105,6 +107,10 @@ python3 -B tests/adl/check_vdp.py build/adl/release/vdp/vdp19.bin \
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 python3 -B tests/adl/check_audio.py build/adl/release/audio-vdp/audio22.bin \
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
+python3 -B tests/adl/check_audio.py build/adl/release/audio_external-vdp/audio30.bin \
+    /path/to/agon-cli-emulator --mos /path/to/MOS.bin
+python3 -B tests/adl/check_audio.py build/adl/development/audio_diagnostics-audio_external-vdp/audio30.bin \
+    /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 python3 -B tests/adl/check_rng.py build/adl/release/rng/rng23.bin \
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 python3 -B tests/adl/check_resident.py build/adl/release/plot-resident-vdp/res20.bin \
@@ -165,7 +171,9 @@ wrapping strategy as `res20`. `make texttest` builds the separate
 [visual check](docs/text-fields.md#visual-check) at
 `build/adl/release/texttest.bin`. Use `RUNBIN texttest.bin` in graphical Fab.
 
-`audio22` captures MOS output, supplies audio replies and forwards GP
+`audio30` wraps MOS writes and the U32 clock with isolated sysvars and
+scripted replies. The Development selection also checks cursor, busy and
+raw status queries. `audio22` captures MOS output, supplies audio replies and forwards GP
 requests to Fab CLI. For the [listening test](docs/audio.md#interactive-check)
 use `make audiotest` and `RUNBIN audiotest.bin` in graphical Fab.
 The unwrapped binary is `build/adl/release/audiotest.bin` (`development`
@@ -316,6 +324,13 @@ and `__ixor` in reduced runtimes for the group selection.
 
 [Audio](docs/audio.md) adds `vdp` and enables its bounded setup reply
 path with `AGONVEC_AUDIO`. Use the manifest flags for both sources.
+Since 0.1.8, select `audio_external` for
+[external scheduling](docs/audio.md#external-synchronization). It adds
+`vdp` and builds `src/audio_external.c` without the automatic reply path.
+`audio_diagnostics` (also since 0.1.8) selects this module and enables
+`AGONVEC_AUDIO_DIAGNOSTICS` in Development only. Both owners
+use `src/audio_internal.h`; include it in manual dependencies and build
+provenance. Use `AGONVEC_CPPFLAGS` throughout.
 
 For [timing](docs/clock.md), `clock` and `stats` each select just their own
 C file. The interval helpers and ADL MOS sampler are header-only and can

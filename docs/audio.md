@@ -1,9 +1,20 @@
 # VDP audio
 
-Select `audio` in `AGONVEC_MODULES` and include
-[`<agonvec/audio.h>`](../include/agonvec/audio.h). This adds only the
-[ordered VDP transport](vdp.md). Apply `AGONVEC_CPPFLAGS` when compiling
-`vdp.c` as well. Audio does not enter a graphics mode or use VDP buffers.
+Choose one owner for the audio reply stream. Both use the same channel
+plan, configuration checks and packet encoders, and add only the
+[ordered VDP transport](vdp.md). Apply `AGONVEC_CPPFLAGS` to all sources.
+Audio does not enter a graphics mode or use VDP buffers.
+
+| `AGONVEC_MODULES` | Header | Scheduling |
+|---|---|---|
+| `audio` | [`<agonvec/audio.h>`](../include/agonvec/audio.h) | Automatic setup and release GP, early flush on overflow |
+| `audio_external` | [`<agonvec/audio_external.h>`](../include/agonvec/audio_external.h) | [Caller-controlled](#external-synchronization) fences and submission |
+| `audio_diagnostics` | Same as external | Development only; includes `audio_external` and enables checked probes |
+
+The following example and `av_audio_*` calls describe the automatic API.
+Its setup still drains a pending GP, waits up to 120 ticks from before
+submission and requires reply 1. Complete measured fences explicitly
+before using any automatic I/O.
 
 ## Channel plan
 
@@ -120,6 +131,131 @@ Normal release discards unsent events, idles each confirmed channel,
 removes the envelopes, attaches the default square generator and confirms
 the batch with GP. Console-8 VDP command 9 idles a channel; it does not
 reconstruct its previous settings or guarantee deallocation by firmware.
+
+## External synchronization
+
+Available since **0.1.8** with `audio_external`. Use one zero-initialized
+`av_audio_external` and the **same** `av_vdp`
+as graphics. Reserve separate, writable voice and wire spans as above.
+Do not pass the embedded `state` to automatic audio functions. Inspect
+`state.status`, `state.owned`, `state.used`, `setup_bytes` and `reply`;
+leave all state changes to the owner. ADL storage is 22 B plus 5 B per
+voice and one caller buffer of `max(15, 5 * count)`…65,535 B. This lets
+release always fit every confirmed IDLE. No second wire copy is needed.
+
+```c
+#include <agonvec/audio_external.h>
+
+/* The caller owns x, the two planned voices and the 144-byte span. */
+bool start_pair(av_audio_external *x, av_vdp *v, av_audio_voice voices[2],
+                uint8_t wire[144])
+{
+    return av_audio_external_init(x, v, voices, 2, wire, 144);
+}
+
+bool queue_pair(av_audio_external *x)
+{
+    return av_audio_external_play(x, 0, 12, 26, AV_AUDIO_FOREVER) &&
+           av_audio_external_play(x, 1, 10, 31, AV_AUDIO_FOREVER);
+}
+```
+
+Start with an idle transport **and no outstanding audio replies**.
+The caller establishes ordering, for example at a known quiet startup
+or after an already scheduled, confirmed GP covering earlier traffic.
+`AV_VDP_OK` alone does not establish this. There is no implicit GP,
+drain, drawing flush, pixel query or frame timestamp. Every external
+I/O operation rejects `AV_VDP_PENDING` before touching flags, ownership
+or the queue. Memory-only appends may overlap a pending GP. Keep the
+original [measured fence](vdp.md#optional-measured-fences), gate and
+frame accounting; complete it with `av_vdp_drain_measured` before I/O.
+
+### Setup and replies
+
+`av_audio_external_init` validates the whole plan before binding it.
+Each slot gets separate ENABLE, IDLE, volume-envelope removal,
+frequency-envelope removal and wave requests (5/5/6/6/6 B). Only
+a matched ENABLE with reply 1 increments `state.owned`. Before the
+first live command, `av_audio_external_config` takes one complete
+[checked configuration packet](#checked-setup-and-failure) per call.
+`setup_bytes` counts all submitted init and config bytes including the
+failing packet. Invalid spans, counter overflow and transport refusal
+do not count. A local validation failure leaves the owner unchanged.
+
+Each checked operation clears just the corresponding reply flag,
+writes one block, then samples `av_vdp_now()` once. It checks up to
+8,192 groups of 256 flag reads. Only a wholly unsuccessful group
+samples time again; unsigned U32 elapsed time ≥60 ticks ends the wait.
+An observed reply incurs no end sample. The limit cannot interrupt a
+blocking MOS write. On a matching channel `reply` holds the raw byte.
+Setup requires 1; any other matched value sets `AV_AUDIO_REJECTED`.
+`AV_AUDIO_TIMEOUT` and `AV_AUDIO_MISMATCH` in **audio** `state.status`
+indicate no usable reply. Ignore the previous `reply` in those cases.
+Release the confirmed prefix on failure. There is no retry.
+
+MOS stores only the latest audio reply, without a request sequence.
+A late response can still overwrite the audio fields and raise the
+flag. Clearing it before another request cannot distinguish a late
+same-channel reply. A failed owner stops accepting requests, including
+after release. Keep audio off for the session. A new owner requires
+independently established quiescence; never reset transport status
+to obtain it. After unchecked live output use the cursor barrier below
+before checked probes. After a timed-out cursor query also avoid reusing
+the cursor reply slot until earlier replies have been accounted for.
+
+An isolated setup failure does not latch a graphics fault. Other VDP
+operations using independent replies (e.g. GP or point) can continue
+if the shared transport is healthy, command framing and ordered
+delivery are intact, and no outstanding reply can be mistaken for
+the next operation's result. Stop normal output if synchronization
+is uncertain or the transport itself has failed.
+
+### Explicit queue and release
+
+All names below have the `av_audio_external_` prefix. Live commands
+use slot indices and the automatic API's note and level ranges.
+
+- `play` queues exactly one bare PLAY (10 B). The caller must know
+  the channel can start; unchecked output does not detect busy refusal.
+  `retrigger` always reserves 15 B for IDLE + PLAY, even on first use
+  or immediately after a stop.
+- `idle` always appends 5 B. `idle_all` appends one IDLE for every
+  confirmed slot in ascending **physical channel** order regardless
+  of cache. Start with an empty queue for a standalone block.
+- `frequency` and `volume` use the same cache and no-op rules as
+  automatic updates. Cache entries reflect queued commands, not expiry.
+  No append performs I/O. Insufficient space returns false without
+  changing the queue or voices; earlier successful groups remain queued.
+- Call `send` exactly at the desired output boundary. It submits the
+  occupied span once and empties it, or does nothing if empty. A refused
+  send retains the queue. There is no per-event wait or time sample.
+- `release` rejects pending, otherwise discards unsent events and
+  writes all confirmed IDLEs in one ascending block. Separate descending
+  18-byte blocks reset commands 6, 7 and 4 with argument zero. There
+  is no reply check or GP. With `AV_VDP_TIMEOUT` or `AV_VDP_MISMATCH`
+  the same cleanup writes are attempted once; release returns false
+  and preserves the fault. Repeated release is a successful no-op.
+  No normal restart is possible on that transport. A healthy release
+  returns true even after a local setup error; inspect setup separately.
+
+### Development probes
+
+Available since **0.1.8**. Select `audio_diagnostics` with
+`CONFIG=development`. Use an empty queue.
+After unchecked sends `av_audio_external_barrier(x)` is required before
+any query. It writes `23,0,0x82` and waits for the cursor flag using the
+same post-write deadline, without consuming an audio reply as a barrier.
+Require exclusive use of the cursor response and ordered VDP processing.
+
+`av_audio_external_query_status(x, slot)`, `av_audio_external_query_idle(x, slot)`
+and `av_audio_external_query_play(x, slot, volume, frequency, ms)` each
+send one checked packet. `true` means **a matching reply arrived**.
+Read `x->reply` immediately; zero is a valid result. Only accepted
+IDLE/PLAY (1) update the voice cache. A busy test can issue
+IDLE / PLAY / PLAY / IDLE / PLAY for replies 1 / 1 / 0 / 1 / 1.
+To check stopped channels, send `idle_all`, complete the barrier, then
+query each planned slot and test `(x->reply & 7) == 0`; envelope bits
+may remain set. On query failure ignore `reply` and inspect both statuses.
 
 ## Interactive check
 

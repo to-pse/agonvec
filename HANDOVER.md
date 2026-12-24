@@ -1,6 +1,6 @@
 # Development handover
 
-The 0.1.7 development tree provides startup configuration, CLI parsing,
+The 0.1.8 development tree provides startup configuration, CLI parsing,
 Development-only benchmark control, direct PLOT output, display geometry,
 vector font data with logical metrics, direct text output, highscore tables,
 an in-memory highscore file codec, MOS score persistence, timing, input,
@@ -10,7 +10,29 @@ AGONOIDS and AGONZONE use selected modules. Read [DESIGN.md](DESIGN.md)
 for constraints and [ROADMAP.md](ROADMAP.md#development-version-history)
 for the version history. Consumer version pins are updated separately.
 
-New in 0.1.7: select [`text_relative`](docs/text.md#bank-free-relative-programs)
+New in 0.1.8: select [`audio_external`](docs/audio.md#external-synchronization)
+when the caller owns the fences and the submission window. Use the same
+`av_vdp` as graphics. Complete measured GP explicitly before I/O, start
+on a quiet reply stream and release even after a partial setup. After
+a local reply fault keep audio off; a late reply has no sequence number.
+Reserve at least `max(15, 5 * count)` bytes in the caller's wire span.
+Development can select `audio_diagnostics` for checked probes. Use
+`audio30` for packet, timing and cleanup checks. Keep `audio` for
+automatic GP and flushing. Both selections need `src/audio_internal.h`
+in manual header dependencies and build provenance.
+
+The isolated AGONOIDS 0.1.8 pin check linked only automatic audio.
+Both binaries grew by 23 B over 0.1.7. W1 with sound matched all states,
+MOS packets, audio state samples and benchmark values apart from build identity.
+The 239 PLAY calls on stopped slots and 471 retriggers account for all
+3,311 extra instructions in the measured window. Peak stack including
+CSV stayed at 1,215 B. For adoption, add `src/audio_internal.h` to the
+`audio.o` prerequisites and `AV_INPUTS` alongside the pending resident
+and display dependencies below. Also track the Development `main.o`
+dependencies on benchmark CSV, CSV, wide CSV, MOS environment and
+report metadata/platform headers.
+
+Since 0.1.7: select [`text_relative`](docs/text.md#bank-free-relative-programs)
 for prepared glyph bytes or a cell MOVE followed by relative strokes.
 Use `AGONVEC_CPPFLAGS` throughout. `text_resident` shares the encoder in
 `text.o` without linking `text_relative.o`. Keep `text` alone for absolute
@@ -41,7 +63,7 @@ AGONPATROL. Seed each caller-owned stream, including when the seed is zero.
 generators, seeding, range mapping and draw order during initial integration
 to preserve gameplay and benchmark references. Any switch is a separate change.
 
-[Audio](docs/audio.md) needs only `vdp`. Reserve distinct physical
+[Automatic audio](docs/audio.md) needs only `vdp`. Reserve distinct physical
 channels, use plan indices for live commands, and configure envelopes
 before playback. Flush at event boundaries even without rendering.
 Release the confirmed prefix on partial failure. Command 9 idles a

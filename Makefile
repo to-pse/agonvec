@@ -35,6 +35,7 @@ host_dir := build/host/$(CONFIG)$(selection)
 adl_dir := build/adl/$(CONFIG)$(selection)
 sources := $(patsubst $(AGONVEC_ROOT)/%,%,$(AGONVEC_SOURCES))
 host_sources := $(filter-out $(AGONVEC_audio_SOURCES) $(AGONVEC_mos_env_SOURCES) $(AGONVEC_scorestore_SOURCES) \
+                            $(AGONVEC_audio_external_SOURCES) \
                             $(AGONVEC_input_SOURCES) $(AGONVEC_rng_SOURCES) $(AGONVEC_vdp_SOURCES) \
                             $(AGONVEC_resident_SOURCES) $(AGONVEC_resident_group_SOURCES) \
                             $(AGONVEC_csv_SOURCES) $(AGONVEC_csv_wide_SOURCES) \
@@ -180,6 +181,19 @@ endif
 ifneq ($(filter audio,$(modules)),)
 adl_programs += audio22
 $(adl_dir)/audio22.bin: test_wrap := --wrap=_mos_puts
+endif
+ifneq ($(filter audio_external,$(modules)),)
+adl_programs += audio30
+$(adl_dir)/audio30.bin: test_wrap := --wrap=_mos_puts --wrap=_av_vdp_now
+external_test_objs := $(addprefix $(host_dir)/,tests/host/audio_external.o src/audio_external.o src/vdp.o)
+$(host_dir)/src/audio_external.o $(host_dir)/tests/host/audio_external.o: common += -Itests/host/vdp
+test: test-audio-external
+.PHONY: test-audio-external
+test-audio-external: $(host_dir)/test-audio-external
+	$<
+$(host_dir)/test-audio-external: $(external_test_objs)
+	$(HOST_CC) $^ -Wl,--wrap=av_vdp_now -o $@
+-include $(external_test_objs:.o=.d)
 endif
 ifneq ($(filter rng,$(modules)),)
 adl_programs += rng23
