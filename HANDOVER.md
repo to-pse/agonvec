@@ -1,16 +1,28 @@
 # Development handover
 
-The 0.1.9 development tree provides startup configuration, CLI parsing,
+The 0.1.10 development tree provides startup configuration, CLI parsing,
 Development-only benchmark control, direct PLOT output, display geometry,
 vector font data with logical metrics, direct text output, highscore tables,
 an in-memory highscore file codec, MOS score persistence, timing, input,
 a highscore initials editor, ordered VDP transport, resident lists,
-text fields, resident glyphs, a shared score page, VDP audio and a game RNG.
+text fields, resident glyphs, a shared score page, VDP audio and two game RNGs.
 AGONOIDS and AGONZONE use selected modules. Read [DESIGN.md](DESIGN.md)
 for constraints and [ROADMAP.md](ROADMAP.md#development-version-history)
 for the version history. Consumer version pins are updated separately.
 
-New in 0.1.9: [`av_audio_external_ack_gp`](docs/audio.md#development-probes)
+New in 0.1.10: select [`rng16`](docs/rng.md#one-word-rng16) for the
+AGONZONE Xorshift16(7,9,8) transition. `av_rng16_next` advances one
+caller-owned word once and returns the new word. Zero stays zero.
+Keep seed derivation, byte selection, range mapping and draw order in
+the game. The ADL routine uses 34 B of code and no temporary stack.
+The shared `rng23` fixture checks all 65,536 inputs when `rng16` is selected.
+
+The isolated AGONOIDS 0.1.10 pin check kept `rng_adl.o` byte-identical
+and omitted `rng16_adl.o` in both profiles. The longer version string
+added one byte in Release and two in Development (CLI and build metadata).
+DATA, BSS and runtime membership stayed the same. This was a link check.
+
+Since 0.1.9, [`av_audio_external_ack_gp`](docs/audio.md#development-probes)
 lets Development probes use an already confirmed frame GP without another
 write or time sample. Pass the measured drain result after frame accounting.
 The caller must ensure the GP request followed the last audio write on the
@@ -69,11 +81,9 @@ at startup, write after the last measurement. The isolated checks in
 [BUILD.md](BUILD.md#benchmark-csv-checks) include generated metadata,
 arithmetic at two optimization levels and a disposable FAT image.
 
-The optional [RNG](docs/rng.md) is available for future games such as
-AGONPATROL. Seed each caller-owned stream, including when the seed is zero.
-`rng23` checks the same vectors on host and ADL. Keep both games' original
-generators, seeding, range mapping and draw order during initial integration
-to preserve gameplay and benchmark references. Any switch is a separate change.
+AGONOIDS selects the independent [two-word `rng`](docs/rng.md#two-words-rng).
+Seed each caller-owned stream, including when the seed is zero.
+`rng23` checks the same vectors on host and ADL.
 
 [Automatic audio](docs/audio.md) needs only `vdp`. Reserve distinct physical
 channels, use plan indices for live commands, and configure envelopes

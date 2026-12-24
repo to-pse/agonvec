@@ -1,5 +1,37 @@
 # Reproducible game randomness
 
+Select `rng16` for the one-word Xorshift16 transition or `rng` for the
+two-word generator with seeding and bounded draws. The modules can be
+selected separately or together. Neither pulls in the other.
+
+## One word: `rng16`
+
+Available since **0.1.10**. Select `AGONVEC_MODULES := rng16` and include
+[`<agonvec/rng16.h>`](../include/agonvec/rng16.h).
+
+```c
+uint16_t av_rng16_next(uint16_t *state);
+```
+
+Pass a pointer to one initialized, writable `uint16_t`. Each call advances
+it **once** and returns the entire new word. The three updates are
+`x ^= x << 7`, `x ^= x >> 9`, `x ^= x << 8`, in order, truncating to
+16 bits after each update. There is no seed adjustment or warm-up.
+Zero stays zero. Initial state `42` gives `0x3520`, `0xd772`, `0x2b45`;
+`0xc807` gives `0x29e2` on the first call.
+
+This matches the AGONZONE Z15b transition. The caller derives seeds, keeps
+separate words for separate streams, and chooses bytes, masks and range
+mappings. For example, `av_rng16_next(&ai) >> 8` takes the high byte;
+`av_rng16_next(&effects)` advances only `effects` and returns all 16 bits.
+
+The manifest selects `src/rng16_adl.asm` on ADL. For a host build,
+substitute `AGONVEC_rng16_HOST_SOURCES` (`src/rng16.c`), the portable C
+reference. There are no module or runtime dependencies, allocations or
+additional state.
+
+## Two words: `rng`
+
 Select `rng` and include [`<agonvec/rng.h>`](../include/agonvec/rng.h).
 Each `av_rng` is a four-byte stream owned by the caller. The module has
 no other state, module dependencies, allocation or device calls.
@@ -40,7 +72,7 @@ starts with `0xd10c`, `0x1e3b`, `0x5228`. For a binary decision use the
 high bit or `av_rng_bounded(rng, 2)`. The lowest bit of the sum is still
 linear; avoid relying on runs of low bits for successive decisions.
 
-## Bounded draws
+### Bounded draws
 
 `av_rng_bounded(rng, n)` consumes exactly one draw `u`. For `n` from 1
 to 65,535 it returns `floor(u * n / 65536)` in `[0, n)`. A zero limit
@@ -54,7 +86,7 @@ bucket is below 1/65,536, but the relative difference can be large for
 wide ranges: at 32,769 some buckets get twice as many inputs as others.
 Use this mapping for game choices where that trade-off is acceptable.
 
-## Sequence and provenance
+### Sequence and provenance
 
 The transition is a two-word xorshift with sum output. Start from
 `(x, y) = (seed, 0x9e37)` and discard seven draws to spread adjacent seeds.
@@ -70,5 +102,4 @@ The 16-bit parameters, seed expansion, C reference and eZ80 implementation
 were developed for agonvec. No third-party source was copied. The code
 is licensed under GPL-3.0-or-later.
 
-This sequence differs from the generators in AGONZONE and AGONOIDS.
-Keep their original streams and range mappings during initial integration.
+The `rng` sequence is different from `rng16`, even for the same seed.

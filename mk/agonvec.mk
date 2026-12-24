@@ -4,7 +4,7 @@ AGONVEC_ROOT := $(dir $(lastword $(MAKEFILE_LIST)))..
 AGONVEC_CPPFLAGS := -I$(AGONVEC_ROOT)/include
 
 # Register each module with an explicit, root-relative source list.
-AGONVEC_AVAILABLE := audio audio_external audio_diagnostics benchmark benchmark_csv cli clock config csv csv_wide decimal display font input input_auto input_cli mos_env plot report_meta report_platform resident resident_group rng scorecodec scoreedit scoreedit_view scores scores_view scorestore stats text text_fields text_relative text_resident vdp
+AGONVEC_AVAILABLE := audio audio_external audio_diagnostics benchmark benchmark_csv cli clock config csv csv_wide decimal display font input input_auto input_cli mos_env plot report_meta report_platform resident resident_group rng rng16 scorecodec scoreedit scoreedit_view scores scores_view scorestore stats text text_fields text_relative text_resident vdp
 AGONVEC_audio_SOURCES := src/audio.c
 AGONVEC_audio_external_SOURCES := src/audio_external.c
 AGONVEC_audio_diagnostics_SOURCES :=
@@ -30,6 +30,8 @@ AGONVEC_resident_SOURCES := src/resident.c src/resident_io.c
 AGONVEC_resident_group_SOURCES := src/resident_group.c
 AGONVEC_rng_SOURCES := src/rng_adl.asm
 AGONVEC_rng_HOST_SOURCES := src/rng.c
+AGONVEC_rng16_SOURCES := src/rng16_adl.asm
+AGONVEC_rng16_HOST_SOURCES := src/rng16.c
 AGONVEC_scorecodec_SOURCES := src/scorecodec.c
 AGONVEC_scoreedit_SOURCES := src/scoreedit.c
 AGONVEC_scoreedit_view_SOURCES := src/scoreedit_view.c

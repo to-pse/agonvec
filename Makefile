@@ -36,7 +36,8 @@ adl_dir := build/adl/$(CONFIG)$(selection)
 sources := $(patsubst $(AGONVEC_ROOT)/%,%,$(AGONVEC_SOURCES))
 host_sources := $(filter-out $(AGONVEC_audio_SOURCES) $(AGONVEC_mos_env_SOURCES) $(AGONVEC_scorestore_SOURCES) \
                             $(AGONVEC_audio_external_SOURCES) \
-                            $(AGONVEC_input_SOURCES) $(AGONVEC_rng_SOURCES) $(AGONVEC_vdp_SOURCES) \
+                            $(AGONVEC_input_SOURCES) $(AGONVEC_vdp_SOURCES) \
+                            $(AGONVEC_rng_SOURCES) $(AGONVEC_rng16_SOURCES) \
                             $(AGONVEC_resident_SOURCES) $(AGONVEC_resident_group_SOURCES) \
                             $(AGONVEC_csv_SOURCES) $(AGONVEC_csv_wide_SOURCES) \
                             $(AGONVEC_report_meta_SOURCES) $(AGONVEC_report_platform_SOURCES) \
@@ -50,6 +51,9 @@ host_sources += $(AGONVEC_input_HOST_SOURCES)
 endif
 ifneq ($(filter rng,$(modules)),)
 host_sources += $(AGONVEC_rng_HOST_SOURCES)
+endif
+ifneq ($(filter rng16,$(modules)),)
+host_sources += $(AGONVEC_rng16_HOST_SOURCES)
 endif
 host_objs := $(addprefix $(host_dir)/,$(host_sources:.c=.o) tests/host/smoke.o)
 adl_objs := $(addprefix $(adl_dir)/,$(addsuffix .o,$(basename $(sources))))
@@ -195,8 +199,11 @@ $(host_dir)/test-audio-external: $(external_test_objs)
 	$(HOST_CC) $^ -Wl,--wrap=av_vdp_now -o $@
 -include $(external_test_objs:.o=.d)
 endif
-ifneq ($(filter rng,$(modules)),)
+ifneq ($(filter rng rng16,$(modules)),)
 adl_programs += rng23
+endif
+ifneq ($(filter rng,$(modules)),)
+$(adl_dir)/tests/adl/rng23.o: common += -DTEST_RNG
 rng_test_objs := $(addprefix $(host_dir)/,tests/host/rng.o src/rng.o)
 test: test-rng
 .PHONY: test-rng
@@ -205,6 +212,17 @@ test-rng: $(host_dir)/test-rng
 $(host_dir)/test-rng: $(rng_test_objs)
 	$(HOST_CC) $^ -o $@
 -include $(rng_test_objs:.o=.d)
+endif
+ifneq ($(filter rng16,$(modules)),)
+$(adl_dir)/tests/adl/rng23.o: common += -DTEST_RNG16
+rng16_test_objs := $(addprefix $(host_dir)/,tests/host/rng16.o src/rng16.o)
+test: test-rng16
+.PHONY: test-rng16
+test-rng16: $(host_dir)/test-rng16
+	$<
+$(host_dir)/test-rng16: $(rng16_test_objs)
+	$(HOST_CC) $^ -o $@
+-include $(rng16_test_objs:.o=.d)
 endif
 ifneq ($(filter resident,$(modules)),)
 adl_programs += res20

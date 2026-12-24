@@ -42,6 +42,8 @@ make AGONVEC_MODULES=audio_external test-audio-external adl  # audio30.bin
 make CONFIG=development AGONVEC_MODULES=audio_diagnostics test-audio-external adl
 make audiotest                                 # manual sound check
 make AGONVEC_MODULES=rng test adl               # RNG vectors, period and rng23.bin
+make AGONVEC_MODULES=rng16 test adl             # all Xorshift16 inputs and rng23.bin
+make AGONVEC_MODULES="rng rng16" test adl       # both generators in rng23.bin
 make AGONVEC_MODULES=decimal test adl           # bounded decimal fields only
 make AGONVEC_MODULES="cli config" test adl      # native resolver integration
 make AGONVEC_MODULES="cli config mos_env" test adl  # also build cli05.bin
@@ -112,6 +114,8 @@ python3 -B tests/adl/check_audio.py build/adl/release/audio_external-vdp/audio30
 python3 -B tests/adl/check_audio.py build/adl/development/audio_diagnostics-audio_external-vdp/audio30.bin \
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 python3 -B tests/adl/check_rng.py build/adl/release/rng/rng23.bin \
+    /path/to/agon-cli-emulator --mos /path/to/MOS.bin
+python3 -B tests/adl/check_rng.py build/adl/release/rng16/rng23.bin \
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
 python3 -B tests/adl/check_resident.py build/adl/release/plot-resident-vdp/res20.bin \
     /path/to/agon-cli-emulator --mos /path/to/MOS.bin
@@ -267,8 +271,9 @@ and owns the final link.
 The independent [PLOT writer](docs/plot.md) selects only `src/plot.c` in
 either profile. It requires no device or transport services.
 
-For [game randomness](docs/rng.md), assemble `src/rng_adl.asm` with
-`-march=ez80+full`. The host build substitutes `src/rng.c`.
+For [game randomness](docs/rng.md), `rng` selects `src/rng_adl.asm`
+and `rng16` (since 0.1.10) selects `src/rng16_adl.asm`. Assemble with `-march=ez80+full`.
+The host build substitutes `src/rng.c` and `src/rng16.c`, respectively.
 
 The [display geometry module](docs/display.md) selects `src/display.c`
 in either profile. Its inline operations use native integers. It uses

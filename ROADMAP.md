@@ -6,7 +6,7 @@ candidate. Prefer a tested game-local path when sharing would cost more.
 
 ## What exists
 
-The 0.1.9 development tree builds selected sources with agondev 0.23.
+The 0.1.10 development tree builds selected sources with agondev 0.23.
 Both games use selected modules. Z = AGONZONE (perspective 3D), A = AGONOIDS
 (wrapped 2D), S = a **prospective** side-scrolling vector game. Every S
 entry is a hypothesis.
@@ -14,7 +14,7 @@ entry is a hypothesis.
 | Module | Interface and dependencies | Intended use | ADL evidence |
 |---|---|---|---|
 | `decimal` | Bounded unsigned field → checked `uint32_t`; independent | Z/A/S, startup and files, both builds | 284 B code |
-| `cli` | Option list and `argv` → typed arguments, help/version via writer; adds `decimal`, uses config types only | Z/A/S, startup, both | 918 B code + 185 B constants without optional values |
+| `cli` | Option list and `argv` → typed arguments, help/version via writer; adds `decimal`, uses config types only | Z/A/S, startup, both | 918 B code + 186 B constants without optional values |
 | `config` | Parsed settings, optional profile and injected reader → snapshot; independent | Z/A/S, startup, both | 1,017 B code + 225 B constants; 45 B snapshot |
 | `mos_env` | Name and bounded buffer → value and status; MOS 3+ adapter | Z/A/S as needed, startup, both | 625 B code including lookup bridge |
 | `benchmark` | Consumer profile table → effective parameters; optional inline fixed-step state; adds `cli` and `decimal` | Z/A and possibly S, Development only; resolution cold, counting hot | 903 B code + 121 B constants for resolver and options; 9 B per run |
@@ -45,7 +45,8 @@ entry is a hypothesis.
 | [`audio`](docs/audio.md) | Checked voice plan, envelopes, ordered notes and updates with automatic fences; adds `vdp` | A/S, setup and events, both builds | 2,902 B code + 27 B constants, 201 B transport support; 17 B state + 5 B per voice and ≥15 B wire span |
 | [`audio_external`](docs/audio.md#external-synchronization) | Caller-controlled submission, explicit IDLE and retrigger, split release; adds `vdp` | Z/S, setup and events, both builds | 3,128 B code + 27 B constants; 22 B state + 5 B per voice and ≥max(15, 5 × count) B wire span |
 | [`audio_diagnostics`](docs/audio.md#development-probes) | Cursor barrier, measured GP acknowledgement and checked status, IDLE and PLAY; selects `audio_external` | Z/S, Development only | 741 B above `audio_external`, same owner |
-| [`rng`](docs/rng.md) | Seeded 16-bit draws and multiply-high bounds; independent | Future games, both builds | 152 B code; 4 B per stream |
+| [`rng`](docs/rng.md#two-words-rng) | Seeded 16-bit draws and multiply-high bounds; independent | A/S, both builds | 152 B code; 4 B per stream |
+| [`rng16`](docs/rng.md#one-word-rng16) | One Xorshift16(7,9,8) step returning the new word; independent | Z/S, both builds | 34 B code; 2 B per stream |
 
 These are object or state sizes at `-Oz`, not additive binary forecasts.
 `text_relative` and `text_resident` share one encoder (204 B in `text.o`
@@ -60,6 +61,7 @@ code. See [build selections](BUILD.md) and [run semantics](docs/benchmark.md).
 
 | Version | Change |
 |---|---|
+| 0.1.10 | Added independent [`rng16`](docs/rng.md#one-word-rng16) with `av_rng16_next` for the AGONZONE transition. The two-word `rng` sequence is unchanged. |
 | 0.1.9 | Added [`av_audio_external_ack_gp`](docs/audio.md#development-probes) for Development probes after a confirmed frame GP, without another write or time sample. |
 | 0.1.8 | Added [externally synchronized audio](docs/audio.md#external-synchronization) and [Development probes](docs/audio.md#development-probes). Both audio paths share the voice and packet core. Automatic audio API and GP behavior retained. |
 | 0.1.7 | Added [bank-free relative text](docs/text.md#bank-free-relative-programs) with a shared resident glyph encoder and [externally synchronized split mode transitions](docs/vdp.md#externally-synchronized-mode-transitions). Absolute text and bundled mode APIs retained. |
@@ -124,10 +126,10 @@ Scores and input can proceed independently of the graphics sequence.
 | 23 · done | Optional game RNG with caller-owned streams. | Host period check and matching host and RUNBIN vectors for seeds, state, draws and bounds. |
 | M1 gate | Integration readiness: pin compatible revisions and exercise the selected paths in small consumer fixtures. | Both builds have bounded memory and clear ownership. Record comparable reference inputs, presentation paths, failure cases and target controls before replacing game code. |
 
-Keep the original RNGs and range mappings during the first AGONZONE and
-AGONOIDS integrations. Changing their random sequences would invalidate
-gameplay and benchmark comparisons. Evaluate adoption separately. New
-games such as AGONPATROL can select `rng` from the start.
+Preserve each game's random sequence and range mappings during migration.
+AGONOIDS uses `rng`. For AGONZONE, `rng16` matches all 65,536 input
+words on host and ADL. Verify seed derivation, stream separation and draw
+order in the consumer before replacing its local generators.
 
 M1 needs working text and recoverable scores as well as a viable direct
 and resident path. It does **not** require a universal renderer or a new
