@@ -199,7 +199,7 @@ flag. Clearing it before another request cannot distinguish a late
 same-channel reply. A failed owner stops accepting requests, including
 after release. Keep audio off for the session. A new owner requires
 independently established quiescence; never reset transport status
-to obtain it. After unchecked live output use the cursor barrier below
+to obtain it. After unchecked live output use a [barrier](#development-probes)
 before checked probes. After a timed-out cursor query also avoid reusing
 the cursor reply slot until earlier replies have been accounted for.
 
@@ -240,12 +240,35 @@ use slot indices and the automatic API's note and level ranges.
 
 ### Development probes
 
-Available since **0.1.8**. Select `audio_diagnostics` with
+Select `audio_diagnostics` (available since **0.1.8**) with
 `CONFIG=development`. Use an empty queue.
-After unchecked sends `av_audio_external_barrier(x)` is required before
-any query. It writes `23,0,0x82` and waits for the cursor flag using the
-same post-write deadline, without consuming an audio reply as a barrier.
+After unchecked sends a barrier is required before any query.
+`av_audio_external_barrier(x)` writes `23,0,0x82` and waits for the cursor
+flag using the same post-write deadline, without consuming an audio reply
+as a barrier.
 Require exclusive use of the cursor response and ordered VDP processing.
+
+Since **0.1.9**, `av_audio_external_ack_gp(x, vdp, drain_result)` can
+acknowledge a measured frame GP that already covers a running-channel
+check. Keep the cursor barrier for stop and busy checks.
+
+- **Caller:** Pass the actual `av_vdp_drain_measured` result for a GP
+  successfully requested **after** the last audio write on this same
+  ordered transport. Complete and account for that frame with its original
+  fence and gate before acknowledging. No audio write may intervene.
+  Discard an old result on any later audio output. Ensure all earlier
+  replies are accounted for and no late or competing reply can be mistaken
+  for the next one. If ordering or reply ownership is uncertain, do not
+  acknowledge or query.
+- **Library:** Checks a healthy, initialized owner, empty queue, identity
+  of the bound transport, `AV_VDP_OK` (no pending GP or fault), and a
+  supplied result of `AV_VDP_READY` or `AV_VDP_BLOCKED`. Neither status
+  nor the result byte proves which frame was confirmed, whether it covers
+  the last send or whether the reply stream is synchronized.
+
+Success clears only `needs_barrier`; the next nonempty send sets it again.
+Failure returns `false` without changing state. Neither path writes to MOS,
+touches reply flags, samples time, requests a GP or drains one.
 
 `av_audio_external_query_status(x, slot)`, `av_audio_external_query_idle(x, slot)`
 and `av_audio_external_query_play(x, slot, volume, frequency, ms)` each

@@ -43,6 +43,11 @@ bool av_audio_external_release(av_audio_external *audio);
 /* Empty queue only. Barrier after unchecked traffic. A true query result
  * means a matched reply, including reply == 0 for a refused bare PLAY. */
 bool av_audio_external_barrier(av_audio_external *audio);
+/* In place of a cursor barrier, pass the measured frame GP's drain result.
+ * Caller guarantees ordered replies, request after the last audio write
+ * and no later audio write. See docs/audio.md for the frame contract. */
+bool av_audio_external_ack_gp(av_audio_external *audio, const av_vdp *vdp,
+                              uint8_t drain_result);
 bool av_audio_external_query_status(av_audio_external *audio, unsigned slot);
 bool av_audio_external_query_idle(av_audio_external *audio, unsigned slot);
 bool av_audio_external_query_play(av_audio_external *audio, unsigned slot, unsigned volume,

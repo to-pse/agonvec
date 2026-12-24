@@ -188,6 +188,16 @@ bool av_audio_external_barrier(av_audio_external *x)
     return true;
 }
 
+bool av_audio_external_ack_gp(av_audio_external *x, const av_vdp *vdp,
+                              uint8_t drain_result)
+{
+    if (!x || !ready(&x->state) || x->state.used || !vdp || x->state.vdp != vdp ||
+        vdp->status != AV_VDP_OK ||
+        (drain_result != AV_VDP_READY && drain_result != AV_VDP_BLOCKED)) return false;
+    x->needs_barrier = false;
+    return true;
+}
+
 static av_audio_voice *query_voice(av_audio_external *x, unsigned slot)
 {
     return x->state.used || x->needs_barrier ? NULL : voice(&x->state, slot);

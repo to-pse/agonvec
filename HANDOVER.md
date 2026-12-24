@@ -1,6 +1,6 @@
 # Development handover
 
-The 0.1.8 development tree provides startup configuration, CLI parsing,
+The 0.1.9 development tree provides startup configuration, CLI parsing,
 Development-only benchmark control, direct PLOT output, display geometry,
 vector font data with logical metrics, direct text output, highscore tables,
 an in-memory highscore file codec, MOS score persistence, timing, input,
@@ -10,7 +10,19 @@ AGONOIDS and AGONZONE use selected modules. Read [DESIGN.md](DESIGN.md)
 for constraints and [ROADMAP.md](ROADMAP.md#development-version-history)
 for the version history. Consumer version pins are updated separately.
 
-New in 0.1.8: select [`audio_external`](docs/audio.md#external-synchronization)
+New in 0.1.9: [`av_audio_external_ack_gp`](docs/audio.md#development-probes)
+lets Development probes use an already confirmed frame GP without another
+write or time sample. Pass the measured drain result after frame accounting.
+The caller must ensure the GP request followed the last audio write on the
+same transport, no later audio write intervened and replies are unambiguous.
+Keep the cursor barrier for stop and busy checks.
+
+The isolated AGONOIDS 0.1.9 pin check produced byte-identical link maps,
+`audio.o` and `vdp.o` in both profiles compared with 0.1.8. Only version
+and build identity bytes changed in the binaries. This was a link check;
+the W1 results below are from 0.1.8.
+
+Since 0.1.8: select [`audio_external`](docs/audio.md#external-synchronization)
 when the caller owns the fences and the submission window. Use the same
 `av_vdp` as graphics. Complete measured GP explicitly before I/O, start
 on a quiet reply stream and release even after a partial setup. After

@@ -260,7 +260,14 @@ static const char *faults(void)
     step = 60;
     CHECK(!av_audio_external_barrier(&owner) && !av_audio_external_query_status(&owner,0) &&
           owner.state.status == AV_AUDIO_TIMEOUT && transport.status == AV_VDP_OK &&
-          writes == 1 && probes == 2 && !bad && released(NULL,2,true), "cursor timeout");
+          writes == 1 && probes == 2 && !bad, "cursor timeout");
+    reset_trace(false);
+    CHECK(av_vdp_request_measured(&transport,&f) &&
+          av_vdp_drain_measured(&transport,&f,&gate) == AV_VDP_READY &&
+          !av_audio_external_ack_gp(&owner,&transport,AV_VDP_READY) &&
+          owner.needs_barrier && owner.state.status == AV_AUDIO_TIMEOUT &&
+          !av_audio_external_query_status(&owner,0) && writes == 1 && !probes &&
+          released(NULL,2,true), "GP cannot repair cursor timeout");
 #endif
     fresh();
     delay = 8193;
@@ -341,9 +348,99 @@ static const char *queue(void)
     return NULL;
 }
 
+#ifdef AGONVEC_AUDIO_DIAGNOSTICS
+/* Z15a pair: the caller invalidates its recorded completion on a new send.
+ * The transport cannot distinguish a stale READY from a fresh one. */
+static bool pair_send(uint8_t *completion)
+{
+    if (!owner.state.used || !av_audio_external_send(&owner)) return false;
+    *completion = AV_VDP_IDLE;
+    return true;
+}
+
+static const char *pair(void)
+{
+    static const uint8_t motors[] = {23,0,133,0,0,12,59,0,255,255,
+                                     23,0,133,1,0,10,71,0,255,255};
+    static const uint8_t status[] = {23,0,133,0,1,23,0,133,1,1};
+    static const uint8_t cursor[] = {23,0,0x82};
+    uint8_t completion = AV_VDP_IDLE;
+    fresh();
+    CHECK(!av_audio_external_ack_gp(NULL,&transport,AV_VDP_READY) &&
+          !av_audio_external_ack_gp(&owner,&transport,AV_VDP_READY), "no owner");
+    CHECK(init(2,144) && writes == 10 && size == 56 && probes == 10 && !bad, "pair setup");
+    reset_trace(false);
+    CHECK(av_audio_external_idle_all(&owner) && pair_send(&completion) &&
+          writes == 1 && size == 10 && !probes && !bad, "pair idle");
+    reset_trace(true);
+    result = 0;
+    CHECK(av_audio_external_barrier(&owner) && !memcmp(data,cursor,3) &&
+          av_audio_external_query_status(&owner,0) && !owner.reply &&
+          av_audio_external_query_status(&owner,1) && !owner.reply &&
+          writes == 3 && size == 13 && probes == 3 && !bad, "pair stopped");
+    reset_trace(false);
+    CHECK(av_audio_external_play(&owner,0,12,59,65535) &&
+          av_audio_external_play(&owner,1,10,71,65535) && pair_send(&completion) &&
+          !owner.state.used && writes == 1 && size == 20 && !memcmp(data,motors,20),
+          "motor start");
+    CHECK(!av_audio_external_ack_gp(&owner,&transport,completion) &&
+          !av_audio_external_ack_gp(&owner,&transport,AV_VDP_ERROR) &&
+          !av_audio_external_query_status(&owner,0), "unconfirmed GP");
+    for (unsigned i = 0; i < 8; ++i) {
+        av_vdp_fence f = {.start = 100 + i*8};
+        uint32_t gate = f.start + 7;
+        CHECK(av_vdp_request_measured(&transport,&f), "frame request");
+        if (i == 1) {
+            CHECK(!av_audio_external_ack_gp(&owner,&transport,completion) &&
+                  owner.needs_barrier && transport.status == AV_VDP_PENDING &&
+                  transport.start == f.start && !f.end, "pending frame");
+        }
+        completion = av_vdp_drain_measured(&transport,&f,&gate);
+        CHECK(completion == AV_VDP_READY && f.end == gate, "frame completion");
+    }
+    CHECK(transport.status == AV_VDP_OK && transport.last == 25 &&
+          writes == 9 && size == 52 && !bad && !probes, "pair warmup");
+    reset_trace(true);
+    av_vdp other = transport;
+    uint8_t flags = vars.vdp_pflags;
+    CHECK(!av_audio_external_ack_gp(&owner,&other,completion) &&
+          !av_audio_external_ack_gp(&owner,NULL,completion) &&
+          !av_audio_external_query_status(&owner,0) && owner.needs_barrier, "wrong transport");
+    CHECK(av_audio_external_ack_gp(&owner,&transport,completion) && !owner.needs_barrier &&
+          vars.vdp_pflags == flags && !writes && !probes && !owner.reply, "pair GP");
+    result = 7;
+    CHECK(av_audio_external_query_status(&owner,0) && owner.reply == 7 &&
+          av_audio_external_query_status(&owner,1) && owner.reply == 7 &&
+          writes == 2 && size == 10 && probes == 2 && !bad &&
+          lengths[0] == 5 && lengths[1] == 5 && !memcmp(data,status,10), "running motors");
+
+    reset_trace(false);
+    CHECK(av_audio_external_idle_all(&owner) &&
+          !av_audio_external_ack_gp(&owner,&transport,completion) && owner.state.used == 10 &&
+          pair_send(&completion) && !av_audio_external_ack_gp(&owner,&transport,completion) &&
+          owner.needs_barrier && !av_audio_external_query_status(&owner,0) &&
+          writes == 1 && size == 10 && !probes && !bad, "stop invalidates GP");
+    reset_trace(true);
+    CHECK(av_audio_external_barrier(&owner) && !owner.needs_barrier &&
+          writes == 1 && size == 3 && !memcmp(data,cursor,3) && probes == 1 && !bad,
+          "stop cursor");
+    reset_trace(false);
+    CHECK(av_audio_external_idle_all(&owner) && pair_send(&completion), "final send");
+    transport.status = AV_VDP_MISMATCH;
+    CHECK(!av_audio_external_ack_gp(&owner,&transport,AV_VDP_READY) &&
+          transport.status == AV_VDP_MISMATCH && owner.needs_barrier &&
+          writes == 1 && !probes && released(NULL,2,false), "fatal GP");
+    return NULL;
+}
+#endif
+
 static const char *external_cases(void)
 {
     const char *failure;
+#ifdef AGONVEC_AUDIO_DIAGNOSTICS
+    failure = pair();
+    if (failure) return failure;
+#endif
     for (unsigned i = 0; i < 4; ++i) {
         failure = profile(i & 1 ? 2 : 14, i >= 2);
         if (failure) return failure;
