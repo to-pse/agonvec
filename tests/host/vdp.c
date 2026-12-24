@@ -14,6 +14,7 @@ static SYSVAR vars;
 static uint8_t bytes[sysvar_gp + 1], wire[UINT16_MAX + 32];
 static size_t used, writes;
 static unsigned reads, reply_at;
+static uint32_t step;
 static bool point;
 static const uint8_t *source;
 
@@ -23,6 +24,7 @@ uint8_t *mos_sysvars(void) { return bytes; }
 volatile SYSVAR *test_sysvars(void)
 {
     if (++reads == reply_at) ++bytes[sysvar_gp];
+    vars.time += step;
     return &vars;
 }
 
@@ -30,7 +32,10 @@ void mos_puts(const char *data, size_t length, char delimiter)
 {
     CHECK(length && length <= UINT16_MAX && !delimiter && length <= sizeof wire - used);
     if (source) CHECK((const uint8_t *)data == source);
-    if (point) {
+    if (point && length == 3) {
+        CHECK(!memcmp(data, (uint8_t[]){23, 0, 0xca}, 3));
+        CHECK(vars.vdp_pflags == 0x1c); /* Clear point after the separate flush. */
+    } else if (point) {
         CHECK(vars.vdp_pflags == 0x18);
         vars.vdp_pflags |= vdp_pflag_point;
     }
@@ -44,6 +49,7 @@ static void setup(av_vdp *vdp, uint8_t gp)
     vars = (SYSVAR){0};
     bytes[sysvar_gp] = gp;
     used = writes = reads = reply_at = 0;
+    step = 0;
     point = false;
     source = NULL;
     av_vdp_init(vdp);
@@ -156,12 +162,174 @@ static void boundaries(void)
     CHECK(vars.vdp_pflags == 0x18);
 }
 
+static void measured_gp(void)
+{
+    av_vdp v;
+    setup(&v, 254);
+    uint32_t gate = 0x81234567u;
+    av_vdp_fence f = {gate, 42};
+    vars.time = gate;
+    CHECK(av_vdp_drain_measured(&v, &f, &gate) == AV_VDP_IDLE && f.end == 42);
+    CHECK(av_vdp_request_measured(&v, &f) && v.status == AV_VDP_PENDING);
+    CHECK(!av_vdp_request_measured(&v, &f) && !av_vdp_request(&v));
+    CHECK(!av_vdp_pixel_measured(&v, true, &f) && v.status == AV_VDP_PENDING);
+    CHECK(!reads && writes == 1 && wire[3] == 255);
+    ++bytes[sysvar_gp];
+    CHECK(av_vdp_drain_measured(&v, &f, &gate) == AV_VDP_READY);
+    CHECK(f.end == gate && !reads && v.status == AV_VDP_OK);
+    CHECK(av_vdp_drain_measured(&v, &f, NULL) == AV_VDP_IDLE && !reads);
+
+    CHECK(av_vdp_request_measured(&v, &f) && !reads && wire[7] == 0);
+    reply_at = 1;
+    CHECK(av_vdp_drain_measured(&v, &f, &gate) == AV_VDP_BLOCKED);
+    CHECK(f.end - gate == 0 && reads == 2 && bytes[sysvar_gp] == 0);
+
+    CHECK(av_vdp_request_measured(&v, &f) && wire[11] == 1);
+    vars.time = gate += 4;
+    step = 2;
+    reply_at = reads + 2;
+    CHECK(av_vdp_drain_measured(&v, &f, &gate) == AV_VDP_BLOCKED);
+    CHECK(f.end - gate == 6 && f.end - f.start == 10 && reads == reply_at + 1);
+
+    /* A synchronous first hit still samples the actual receipt time. */
+    f.start = av_vdp_now();
+    unsigned before = reads;
+    CHECK(av_vdp_request_measured(&v, &f) && reads == before);
+    ++bytes[sysvar_gp];
+    CHECK(av_vdp_drain_measured(&v, &f, NULL) == AV_VDP_READY);
+    CHECK(f.end - f.start == 2 && reads == before + 1);
+    CHECK(av_vdp_send(&v, av_vdp_swap, 3) && writes == 5);
+}
+
+static void measured_deadlines(void)
+{
+    av_vdp v;
+    av_vdp_fence f = {UINT32_MAX - 100, 0};
+    uint32_t gate = f.start + 119;
+    setup(&v, 1);
+    CHECK(av_vdp_request_measured(&v, &f));
+    ++bytes[sysvar_gp];
+    vars.time = gate + 1; /* A second timestamp would incorrectly time out. */
+    CHECK(av_vdp_drain_measured(&v, &f, &gate) == AV_VDP_READY);
+    CHECK(f.end == 18 && f.end - f.start == 119 && !reads);
+    CHECK(av_vdp_request_measured(&v, &f));
+    ++bytes[sysvar_gp];
+    ++gate;
+    CHECK(av_vdp_drain_measured(&v, &f, &gate) == AV_VDP_ERROR);
+    CHECK(v.status == AV_VDP_TIMEOUT && f.end == gate && !reads);
+
+    for (unsigned delta = 119; delta <= 120; ++delta) {
+        /* Synchronous end, then async batch and end, across U32 wrap. */
+        for (unsigned delayed = 0; delayed <= 1; ++delayed) {
+            setup(&v, 1);
+            gate = f.start + 117;
+            CHECK(av_vdp_request_measured(&v, &f) && !reads);
+            if (delayed) reply_at = 1;
+            else ++bytes[sysvar_gp];
+            vars.time = f.start + delta - 1 - delayed;
+            step = 1;
+            uint8_t result = av_vdp_drain_measured(&v, &f, delayed ? &gate : NULL);
+            CHECK(reads == 1 + delayed && f.end - f.start == delta);
+            if (delta == 119) {
+                CHECK(result == (delayed ? AV_VDP_BLOCKED : AV_VDP_READY));
+                CHECK(v.status == AV_VDP_OK);
+            } else CHECK(result == AV_VDP_ERROR && v.status == AV_VDP_TIMEOUT);
+        }
+    }
+
+    setup(&v, 1);
+    CHECK(av_vdp_request_measured(&v, &f));
+    vars.time = f.start + 120;
+    reply_at = 1; /* Deadline reached at the batch, no further sample. */
+    CHECK(av_vdp_drain_measured(&v, &f, NULL) == AV_VDP_ERROR);
+    CHECK(v.status == AV_VDP_TIMEOUT && f.end == vars.time && reads == 1);
+
+    setup(&v, 1);
+    CHECK(av_vdp_request_measured(&v, &f));
+    ++bytes[sysvar_gp];
+    vars.time = f.start + 0x1000000u; /* Low 24 bits alone would accept. */
+    CHECK(av_vdp_drain_measured(&v, &f, NULL) == AV_VDP_ERROR);
+    CHECK(v.status == AV_VDP_TIMEOUT && f.end == vars.time && reads == 1);
+}
+
+static void measured_faults(void)
+{
+    av_vdp v;
+    av_vdp_fence f = {7, 0};
+    uint32_t gate = 8;
+    setup(&v, 1);
+    ++bytes[sysvar_gp];
+    CHECK(!av_vdp_request_measured(&v, &f) && v.status == AV_VDP_MISMATCH);
+    CHECK(!writes && !reads);
+    setup(&v, 1);
+    CHECK(av_vdp_request_measured(&v, &f));
+    bytes[sysvar_gp] = 3;
+    vars.time = 9;
+    CHECK(av_vdp_drain_measured(&v, &f, &gate) == AV_VDP_ERROR);
+    CHECK(v.status == AV_VDP_MISMATCH && f.end == 9 && reads == 1);
+    bytes[sysvar_gp] = 2;
+    CHECK(!av_vdp_send(&v, av_vdp_swap, 3) && !av_vdp_request_measured(&v, &f));
+    CHECK(!av_vdp_pixel_measured(&v, true, &f) && !av_vdp_drain(&v));
+    CHECK(av_vdp_drain_measured(&v, &f, &gate) == AV_VDP_ERROR);
+    CHECK(v.status == AV_VDP_MISMATCH && f.end == 9 && reads == 1 && writes == 1);
+
+    setup(&v, 1);
+    vars.time = gate;
+    CHECK(av_vdp_request_measured(&v, &f));
+    CHECK(av_vdp_drain_measured(&v, &f, &gate) == AV_VDP_ERROR);
+    CHECK(v.status == AV_VDP_TIMEOUT && f.end == gate && reads == 8192);
+    CHECK(!av_vdp_send(&v, av_vdp_swap, 3) && writes == 1);
+
+    /* A legacy implicit drain still uses the stored low-word anchor. */
+    setup(&v, 1);
+    CHECK(av_vdp_request_measured(&v, &f));
+    ++bytes[sysvar_gp];
+    vars.time = f.start + 120;
+    CHECK(!av_vdp_send(&v, av_vdp_swap, 3) && v.status == AV_VDP_TIMEOUT);
+    CHECK(writes == 1 && reads == 1);
+}
+
+static void measured_pixel(void)
+{
+    static const uint8_t commands[] = {23, 0, 0xca, 23, 0, 0x84, 0, 0, 0, 0};
+    av_vdp v;
+    av_vdp_fence f = {UINT32_MAX - 60, 0};
+    for (unsigned flush = 0; flush <= 1; ++flush) {
+        setup(&v, 0);
+        point = true;
+        vars.vdp_pflags = 0x1c;
+        vars.time = f.start + 119;
+        CHECK(av_vdp_pixel_measured(&v, flush, &f) && f.end - f.start == 119);
+        /* Two flag accesses (clear/address), one receipt sample. */
+        CHECK(reads == 3 && v.status == AV_VDP_OK && vars.vdp_pflags == 0x1c);
+        CHECK(writes == 1 + flush && used == (flush ? 10 : 7));
+        CHECK(!memcmp(wire, commands + (flush ? 0 : 3), used));
+    }
+    setup(&v, 0);
+    point = true;
+    vars.vdp_pflags = 0x1c;
+    vars.time = f.start + 120;
+    CHECK(!av_vdp_pixel_measured(&v, true, &f) && v.status == AV_VDP_TIMEOUT);
+    CHECK(f.end - f.start == 120 && reads == 3 && writes == 2);
+
+    setup(&v, 0);
+    vars.time = f.start;
+    vars.vdp_pflags = 0x1c;
+    CHECK(!av_vdp_pixel_measured(&v, false, &f) && v.status == AV_VDP_TIMEOUT);
+    CHECK(vars.vdp_pflags == 0x18 && reads == 2 + 8192 && f.end == f.start);
+    CHECK(!av_vdp_send(&v, av_vdp_swap, 3) && writes == 1);
+}
+
 int main(void)
 {
     spans();
     early_flush();
     failures();
     boundaries();
+    measured_gp();
+    measured_deadlines();
+    measured_faults();
+    measured_pixel();
     puts("vdp: OK");
     return 0;
 }

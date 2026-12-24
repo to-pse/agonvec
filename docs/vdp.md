@@ -76,13 +76,93 @@ No send requests confirmation automatically.
 - **Point fence:** `av_vdp_pixel(&v, true)` drains GP, submits a drawing
   flush and a point query at (0,0), then waits for the point flag. Use
   `false` for the query alone. Only the point bit is cleared before
-  submission. Use a fence after setup if readiness matters.
+  submission. Flush and query form one 10-byte MOS write (7 bytes
+  without flush). Use a fence after setup if readiness matters.
 
 Drain explicitly before external output, pauses, measurement boundaries,
-scene changes and exit, including frames with no send. To time a pending
-GP, bracket the explicit drain with clock samples before the next write.
-Charge the residual wait once to the previous frame. Count a confirmation
-only on successful transition from pending. The game selects its FPS event.
+scene changes and exit, including frames with no send. The calls above
+keep their low-24-bit deadlines, automatic drains and Boolean results.
+Use the measured calls below for exact first-probe classification and
+shared timestamps.
+
+## Optional measured fences
+
+Added in **0.1.5**. Existing callers can rebuild without changing their
+VDP calls or `av_vdp` storage. Both interfaces are in the same object;
+see [build requirements](../BUILD.md) for the U32 runtime helpers.
+
+Use the **same** `av_vdp`. The caller owns an `av_vdp_fence` containing
+two `uint32_t` fields, `start` and `end` (8 bytes total on ADL). Pass a
+valid fence pointer. Set `start` immediately before the request, using an
+existing raw U32 MOS sample or `av_vdp_now()`. Neither measured request
+nor measured point query takes another start sample. Keep the original
+start until completion. Do not reuse the fence for a second request.
+
+```c
+av_vdp_fence f;
+f.start = av_vdp_now();
+if (!av_vdp_request_measured(&v, &f)) return false;
+/* Prepare work without sending anything. At the first output gate: */
+uint32_t check = av_vdp_now();
+uint8_t result = av_vdp_drain_measured(&v, &f, &check);
+if (result != AV_VDP_READY && result != AV_VDP_BLOCKED) return false;
+uint32_t wait = f.end - check;
+```
+
+`av_vdp_request_measured` checks the same baseline and sends the same
+four bytes as `av_vdp_request`. A second request of either kind fails
+without disturbing the pending one. **Drain explicitly before any
+implicit drain**, including an early send. The transport saves the low
+24 bits for compatibility. A legacy drain or send can consume the pending
+GP under the legacy deadline, losing the measurement. Only the measured
+drain with the original caller-owned anchor checks all 32 bits.
+
+| `av_vdp_drain_measured` result | Meaning |
+|---|---|
+| `AV_VDP_IDLE` | Nothing pending. No new confirmation, echo read, clock sample or `end` update. |
+| `AV_VDP_READY` | Expected echo on the first probe. With a gate, `end` is exactly that gate, with no internal clock sample. |
+| `AV_VDP_BLOCKED` | Expected echo on a later probe. `end` is the receipt sample, even when `end - check` is zero. |
+| `AV_VDP_ERROR` | Inspect `v.status`. A failed pending drain records the final timestamp used; an already faulted channel leaves `end` untouched. |
+
+These are **result codes**, not Boolean success or transport status.
+Only READY and BLOCKED confirm a GP. The transport never peeks at GP
+twice to classify the same probe. A synchronous GP uses the same request
+followed immediately by `av_vdp_drain_measured(&v, &f, NULL)`: even a
+first hit takes one receipt sample. Use `f.end - f.start` for its duration.
+For asynchronous submission the caller can separately time the return
+from the request. If that sample already reaches the deadline, use it
+as the gate immediately. Frame attribution, counters and accounting for
+overlapped work belong to the caller.
+
+`av_vdp_pixel_measured(&v, flush, &f)` requires an idle channel. It
+returns `false` without writing or consuming a pending GP otherwise.
+With `flush`, it submits `23,0,0xCA` in a **separate** MOS call. It then
+clears only the point bit, sends `23,0,0x84,0,0,0,0` in one call and
+waits for the point bit. Without `flush` it skips the first write.
+The single interval includes any flush. A reply supplies `end`; a missing
+or late reply returns `false` with `AV_VDP_TIMEOUT` and the last time
+used in `end`. Unlike the SDK's unbounded wait, this stops normal output.
+The flag is not a sequence number; never overlap point queries.
+
+### U32 clock and deadlines
+
+Use unsigned `end - start` modulo 2³², within one U32 revolution. Do not
+use `av_elapsed` or zero-extend `av_mos_now()` for this API. The source is
+the [same MOS counter](clock.md), not a higher-resolution timer. On ADL
+`av_vdp_now()` timestamps one indivisible low-24-bit load. It reads the
+upper byte before that load and refreshes it afterwards only if the low
+word is below 65,536. In that window a carry could just have occurred;
+outside it the earlier upper byte is valid. This assumes a running or
+stopped counter, no resets and less than 65,536 ticks between accesses.
+There is no retry or second low-word sample.
+
+The deadline is **120 ticks from `start`**, not from the gate. A gate
+already at or past the deadline times out immediately with `end` set to
+that gate. A first match at elapsed 119 succeeds even if MOS now reads
+120. Otherwise each full batch of 256 misses and each observed change
+uses one sample for both expiry and `end`; elapsed 119 is accepted,
+120 is too late. Timeout takes precedence over a late mismatch. At the
+batch limit the last batch sample is final. Discard failed measurements.
 
 ## Failure and mode lifecycle
 
@@ -90,9 +170,10 @@ GP requests the previous echo plus one modulo 256. MOS alone writes
 `sysvar_gp`. A changed baseline before request or an unexpected echo
 sets `AV_VDP_MISMATCH`. An unchanged echo is still pending. Both waits
 expire at **120 raw MOS ticks** from request or after **8,192 × 256**
-unsuccessful reads, even with a stalled tick source. Time is sampled after
-each batch and on a change; a late observation is `AV_VDP_TIMEOUT`.
-Drain within one 24-bit tick revolution. MOS itself can block on UART/CTS
+unsuccessful reads, even with a stalled tick source. The unmeasured calls
+sample after each batch and on a change, including the first match;
+drain within one 24-bit revolution. A late observation is `AV_VDP_TIMEOUT`.
+MOS itself can block on UART/CTS
 inside `mos_puts`; the poll budget cannot interrupt that call.
 
 `av_vdp_enter(&v)` submits mode 129, pixel coordinates and cursor off.

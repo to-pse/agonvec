@@ -32,6 +32,28 @@ bool av_vdp_drain(av_vdp *vdp);
 /* Synchronous point (0,0) fence, optionally preceded by a drawing flush. */
 bool av_vdp_pixel(av_vdp *vdp, bool flush);
 
+/* Optional U32 MOS timing. Set start once before submission and keep it
+ * unchanged through completion. Subtract timestamps as uint32_t. */
+typedef struct {
+    uint32_t start, end;
+} av_vdp_fence;
+
+uint32_t av_vdp_now(void);
+bool av_vdp_request_measured(av_vdp *vdp, const av_vdp_fence *fence);
+
+enum { AV_VDP_IDLE, AV_VDP_READY, AV_VDP_BLOCKED, AV_VDP_ERROR };
+
+/* Drain explicitly before any implicit drain. Pass the existing gate tick
+ * for async completion, NULL for synchronous reception. Only READY (first
+ * probe) and BLOCKED (later probe) confirm a GP. See status on ERROR.
+ * A pending drain writes end, even on failure; idle/faulted leave it alone. */
+uint8_t av_vdp_drain_measured(av_vdp *vdp, av_vdp_fence *fence,
+                              const uint32_t *gate);
+
+/* Requires an idle channel. Separate optional flush, then point (0,0).
+ * A submitted query writes end; a missing reply latches AV_VDP_TIMEOUT. */
+bool av_vdp_pixel_measured(av_vdp *vdp, bool flush, av_vdp_fence *fence);
+
 /* Mode 129, pixel coordinates, cursor off. Leave submits mode 0 and cursor
  * on, even after a synchronization failure, without clearing the error. */
 bool av_vdp_enter(av_vdp *vdp);

@@ -132,8 +132,9 @@ timing modules. The host timing tests use synthetic samples only.
 uses synthetic masks. The checker supplies the arguments for `input_cli`.
 `edit18` uses synthetic input and ticks. With `scoreedit_view` it also
 checks the generated PLOT list in memory for both aspects.
-`vdp19` targets Fab CLI's Fake VDP: it checks live binary writes and GP
-echoes, then expects a timeout because the emulator lacks point replies.
+`vdp19` targets Fab CLI's Fake VDP: it checks live binary writes, ordinary
+and measured GP echoes and synthetic U32 deadlines, then expects a timeout
+because the emulator lacks point replies.
 It does not verify graphics, physical swap timing or hardware throughput.
 `res20` wraps writes and cursor queries in the test binary only. It models
 VDP buffers locally and sends GP to Fab CLI. It exercises checked claims,
@@ -282,6 +283,8 @@ helpers are inline. `scoreedit_view` adds `scoreedit` and `text`, including
 
 The [VDP transport](docs/vdp.md) selects only `src/vdp.c`. It needs
 `mos_puts`, `mos_sysvars` and the startup `sys_vars` pointer on ADL.
+With agondev 0.23 the object also references `__lsub` and `__lcmpu`
+for measured deadlines, even when only the ordinary API is used.
 The host fixture substitutes MOS and links `plot` to exercise early flush.
 
 [Resident lists](docs/resident.md) add `plot`, `vdp` and a private bounded

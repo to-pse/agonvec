@@ -1,14 +1,21 @@
 # Development handover
 
-The 0.1.0 development tree provides startup configuration, CLI parsing,
+The 0.1.5 development tree provides startup configuration, CLI parsing,
 Development-only benchmark control, direct PLOT output, display geometry,
 vector font data with logical metrics, direct text output, highscore tables,
 an in-memory highscore file codec, MOS score persistence, timing, input,
 a highscore initials editor, ordered VDP transport, resident lists,
 text fields, resident glyphs, a shared score page, VDP audio and a game RNG.
-Game integration is pending.
-Read [DESIGN.md](DESIGN.md) for constraints and [ROADMAP.md](ROADMAP.md)
-for the proposed sequence. Next: integration readiness and consumer fixtures.
+AGONOIDS and AGONZONE use selected modules. Read [DESIGN.md](DESIGN.md)
+for constraints and [ROADMAP.md](ROADMAP.md#development-version-history)
+for the version history. Consumer version pins are updated separately.
+
+[Numbered CSV](docs/csv.md) supports AGONRUNTIME-ADDON 0.1.2 and 0.1.5.
+AGONOIDS Development uses the optional [schema-2 exporter](docs/benchmark-csv.md).
+Keep the run and request snapshots alive through export; sample metadata
+at startup, write after the last measurement. The isolated checks in
+[BUILD.md](BUILD.md#benchmark-csv-checks) include generated metadata,
+arithmetic at two optimization levels and a disposable FAT image.
 
 The optional [RNG](docs/rng.md) is available for future games such as
 AGONPATROL. Seed each caller-owned stream, including when the seed is zero.
@@ -51,6 +58,18 @@ both tick and iteration limits; MOS UART writes themselves can block.
 Stop on mismatch or timeout. Leave attempts mode 0 and cursor on without
 clearing the fault. `vdp19` checks live GP wrap and the missing point reply
 under Fab CLI. Verify real drawing fences and mode transitions separately.
+
+New in 0.1.5: [measured fences](docs/vdp.md#optional-measured-fences)
+use the same 8-byte ADL transport. Keep `av_vdp_fence.start` across
+`av_vdp_request_measured` and `av_vdp_drain_measured`. Use `av_vdp_now`
+for coherent U32 timestamps. Pass the gate for asynchronous completion
+or NULL for synchronous reception. Only READY and BLOCKED confirm a GP;
+IDLE does not. Drain before automatic output. The measured pixel call
+uses a separate optional flush and preserves unrelated flags. Both pixel
+APIs latch a timeout on a missing reply. Ordinary calls retain their
+24-bit timing and packet boundaries. Budget 689 more code bytes in
+`vdp.o` and check `__lsub` and `__lcmpu` in reduced runtimes.
+The AGONZONE consumer still needs its own integration and timing checks.
 
 [Initials editor](docs/scoreedit.md): seed `scoreedit` with the held mask,
 ASCII key and current tick. Poll once per sample. Only the finishing update

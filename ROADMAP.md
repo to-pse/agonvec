@@ -6,8 +6,8 @@ candidate. Prefer a tested game-local path when sharing would cost more.
 
 ## What exists
 
-The 0.1.4 development tree builds selected sources with agondev 0.23.
-Neither game has migrated. Z = AGONZONE (perspective 3D), A = AGONOIDS
+The 0.1.5 development tree builds selected sources with agondev 0.23.
+Both games use selected modules. Z = AGONZONE (perspective 3D), A = AGONOIDS
 (wrapped 2D), S = a **prospective** side-scrolling vector game. Every S
 entry is a hypothesis.
 
@@ -35,7 +35,7 @@ entry is a hypothesis.
 | [`input_cli`](docs/input.md#options-and-interactive-selection) | Two option descriptors; adds `input`, `cli` and `decimal` | Z/A/S, startup, both builds | 259 B code + 156 B constants; 2 B in CLI arguments |
 | [`scoreedit`](docs/scoreedit.md) | Explicit levels, key and ticks → three initials and finish reason; adds `scores`, uses inline input and timing | Z/A/S, initials entry, both builds | 732 B code + 44 B constants; 20 B state |
 | [`scoreedit_view`](docs/scoreedit.md#optional-vector-view) | Editor, score and tick → bounded vector page; adds `scoreedit` and `text` | Z/A/S, redraw, both builds | 933 B code + 110 B constants; 4,542 B sufficient for output |
-| [`vdp`](docs/vdp.md) | Ordered byte spans, swap, mode setup and bounded GP/point fences; MOS and inline timing | Z/A/S, both builds | 635 B code + 27 B constants; 8 B state |
+| [`vdp`](docs/vdp.md) | Ordered byte spans, swap, mode setup and bounded GP/point fences with optional U32 timing | Z/A/S, both builds | 1,324 B code + 27 B constants; 8 B state, optional 8 B caller timestamps |
 | [`resident`](docs/resident.md) | Checked banks with COPY_REF, exclusive WRITE banks and batched calls; adds `plot` and `vdp` | Z/A/S, both builds | 1,738 B code + 3 B constants, 142 B cursor support; 9 B per bank |
 | [`text_fields`](docs/text-fields.md) | Reusable byte spans and padded 32-bit numbers; adds `text` | Z/A/S, both builds | 216 B code, 16 B per field; 325 B code and 25 B per field with resident support |
 | [`text_resident`](docs/text-fields.md#resident-setup) | Checked or exclusive relative glyph banks and MOVE/CALL; adds `text_fields` and `resident` | Z/A/S, both builds | 1,724 B code + 62 B constants; 10, 45 or 47 IDs per bank |
@@ -48,6 +48,17 @@ All twenty-six modules have zero mutable static data. Enabling
 `benchmark` added 1,063 B to the CLI smoke binary including optional-value
 support and one extra helper. Using only profiles adds no run-controller
 code. See [build selections](BUILD.md) and [run semantics](docs/benchmark.md).
+
+## Development version history
+
+| Version | Change |
+|---|---|
+| 0.1.5 | Optional [measured VDP fences](docs/vdp.md#optional-measured-fences), coherent U32 sampling and first-probe classification. Existing transport layout and ordinary paths retained. |
+| 0.1.4 | Optimized the resident text writer. |
+| 0.1.3 | Added exclusive resident banks and extended build metadata capacity. |
+| 0.1.2 | Accepted CRLF in legacy AGONOIDS score imports. |
+| 0.1.1 | Added CSV reporting and benchmark metadata. |
+| 0.1.0 | Established the modular source build and initial shared game modules. |
 
 ## Candidate module map
 
