@@ -55,8 +55,10 @@ The application selects source modules via [the explicit manifest](mk/agonvec.mk
 Dependencies flow from consumers to mechanisms, never back into games.
 Keep arithmetic, layout and byte generation usable without hardware I/O.
 An ADL adapter may require low-level services without requiring a particular
-runtime package. Only a selected projection path should need ez80math.
-The SDK used to link standalone tests is not a consumer runtime decision.
+runtime package. AGONZONE selects ez80math for its own projection and
+fixed-point arithmetic. AGONOIDS does not require it. Standalone fixtures
+can use the SDK runtime or an explicitly selected addon independently of
+the game link.
 
 Group operations that share state, lifetime and consumers. Split off a
 backend, dataset or optional feature when its inclusion would otherwise
@@ -64,8 +66,9 @@ force unused code, RAM or a dependency into a smaller game. Use explicit
 source lists and selection-specific output directories; do not rely on
 linker garbage collection. Header-only helpers are suitable for small
 operations whose cost belongs to their call sites. No fixed binary ABI.
-Pin dependency revisions for development and ship matching complete source
-snapshots with releases. See [BUILD.md](BUILD.md).
+Consumers check versions and record full commit IDs for the external
+source trees. Ship matching complete Git source archives with releases.
+See [consumer integration](BUILD.md#consumer-makefile).
 
 ## Startup, simulation and measurement
 
@@ -146,14 +149,16 @@ ties. Insert after equal scores if space permits, dropping only the last
 entry when full. Preserve three-character initials, including spaces, for
 the existing games. Keep input timing and name selection outside storage.
 
-Read both historical formats, but write only one future versioned format.
+Read both historical formats, but write only `AGONVEC-HIGHSCORES-1`.
 Scope imports and paths to the game. Validate identifiers, complete records,
 names, order, count, terminators and numeric bounds with the existing
 `decimal` parser before publishing a table. An I/O error is not proof of
 absence. Preserve the last known good copy through temporary write, close,
 read-back, rotation and recovery. Report an unsaved in-memory score separately
 from successful persistence. Do not assume power-loss atomicity under MOS.
-The exact new file format and recovery tests belong to the roadmap.
+The [codec](docs/scorecodec.md) defines the file formats. The
+[store](docs/scorestore.md) can report earlier read errors separately
+from the recovered source. The game decides whether to inhibit saving.
 
 ## Evidence for future changes
 

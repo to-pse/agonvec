@@ -66,7 +66,7 @@ def golden(ao, mode="", metadata=None):
     count = 1 if ao or mode == "e" else 2
     for i in range(1, count+1):
         row = dict(schema=2, row_index=i, row_count=count, game="AGONOIDS" if ao else "AGONZONE",
-                   game_version="0.2.1" if ao else "0.2.0", agonvec_version="0.1.10",
+                   game_version="0.2.1" if ao else "0.2.0", agonvec_version="0.1.11",
                    build_profile="development", profile="w10" if ao else "motor", reference="REFERENCE",
                    run_status="OK", status="OK", aspect_config="4:3", aspect_origin="DEFAULT:SKIPPED")
         for field in ("platform", "emulator", "host_os", "host_arch"):

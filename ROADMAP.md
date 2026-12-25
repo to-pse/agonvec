@@ -1,12 +1,13 @@
 # agonvec roadmap
 
-The [design](DESIGN.md) defines the constraints. The packages below are
-proposals, not public APIs, release dates or a requirement to extract every
-candidate. Prefer a tested game-local path when sharing would cost more.
+The [design](DESIGN.md) defines the constraints. The inventory and
+[changelog](#development-version-history) describe implemented modules.
+Candidates and future milestones are proposals. Prefer a tested game-local
+path when sharing would cost more.
 
 ## What exists
 
-The 0.1.10 development tree builds selected sources with agondev 0.23.
+The 0.1.11 development tree builds selected sources with agondev 0.23.
 Both games use selected modules. Z = AGONZONE (perspective 3D), A = AGONOIDS
 (wrapped 2D), S = a **prospective** side-scrolling vector game. Every S
 entry is a hypothesis.
@@ -18,7 +19,7 @@ entry is a hypothesis.
 | `config` | Parsed settings, optional profile and injected reader → snapshot; independent | Z/A/S, startup, both | 1,017 B code + 225 B constants; 45 B snapshot |
 | `mos_env` | Name and bounded buffer → value and status; MOS 3+ adapter | Z/A/S as needed, startup, both | 625 B code including lookup bridge |
 | `benchmark` | Consumer profile table → effective parameters; optional inline fixed-step state; adds `cli` and `decimal` | Z/A and possibly S, Development only; resolution cold, counting hot | 903 B code + 121 B constants for resolver and options; 9 B per run |
-| [`csv`](docs/csv.md) | Bounded writer and numbered create-new export | Both builds, MOS 3 with addon 0.1.2 | 3,413 B isolated increase including synthetic consumer |
+| [`csv`](docs/csv.md) | Bounded writer and numbered create-new export | Both builds, MOS 3 with addon 0.1.5 (also tested with 0.1.2) | 3,413 B isolated increase including synthetic consumer |
 | [`csv_wide`, `report_platform`, `report_meta`](docs/benchmark-csv.md) | Independently selected numeric and descriptive fields above CSV | Both builds, outside measurement | 1,290 B wide, 507 B compact or 2,305 B full metadata above CSV |
 | [`benchmark_csv`](docs/benchmark-csv.md) | Schema-2 core and game callbacks | Development, after measurement | Synthetic consumers, 4,061 B core above dependencies |
 | [`plot`](docs/plot.md) | Caller span and points → bounded absolute/relative PLOT groups; independent | Z/A/S, drawing, both builds | 520 B code; 16 B per writer plus caller buffer |
@@ -59,8 +60,11 @@ code. See [build selections](BUILD.md) and [run semantics](docs/benchmark.md).
 
 ## Development version history
 
+This is the library changelog. Game versions and dependency pins are separate.
+
 | Version | Change |
 |---|---|
+| 0.1.11 | Added [`av_scorestore_load_ex`](docs/scorestore.md#detecting-io-errors-during-recovery) with an optional I/O flag that survives successful fallback. Preserved `av_scorestore_load`, file access order and save behavior. The standalone store check now accepts addon 0.1.5 as well as 0.1.4. |
 | 0.1.10 | Added independent [`rng16`](docs/rng.md#one-word-rng16) with `av_rng16_next` for the AGONZONE transition. The two-word `rng` sequence is unchanged. |
 | 0.1.9 | Added [`av_audio_external_ack_gp`](docs/audio.md#development-probes) for Development probes after a confirmed frame GP, without another write or time sample. |
 | 0.1.8 | Added [externally synchronized audio](docs/audio.md#external-synchronization) and [Development probes](docs/audio.md#development-probes). Both audio paths share the voice and packet core. Automatic audio API and GP behavior retained. |
@@ -96,13 +100,12 @@ independent of sound, projection, file access and statistics. Compose simple
 menus and initials entry from text and input first. Keep page choreography,
 particles, terrain, parallax rates, RNG stream selection and model programs in games.
 
-## Proposed delivery order
+## Milestones
 
-Each numbered item ends with a reviewable result. Check the affected
-selection and cost using the [evidence rules](DESIGN.md#evidence-for-future-changes).
-Start with direct, host-checkable output. It supplies the reference for
-residency and avoids making the first font work depend on a live VDP.
-Scores and input can proceed independently of the graphics sequence.
+M1–M3 record earlier development and integration work. The original
+milestone numbers describe the plan, not the order of implementation
+or library versions. Use the [evidence rules](DESIGN.md#evidence-for-future-changes)
+for changes to an accepted path.
 
 ### M1 — Shared production paths ready for adoption
 
@@ -124,101 +127,53 @@ Scores and input can proceed independently of the graphics sequence.
 | 21 · done | Reusable fields, resident glyphs and one direct/resident score layout. | Host and RUNBIN checked expanded geometry, both aspects, decimal limits, table bounds and cleanup. `texttest` is ready for manual comparison including the editor. |
 | 22 · done | Ordered audio packets and checked channel setup on 19. | Host and RUNBIN checked partial ownership, mute, catch-up order, concurrent sounds, burst and cleanup. `audiotest` is ready for listening checks. |
 | 23 · done | Optional game RNG with caller-owned streams. | Host period check and matching host and RUNBIN vectors for seeds, state, draws and bounds. |
-| M1 gate | Integration readiness: pin compatible revisions and exercise the selected paths in small consumer fixtures. | Both builds have bounded memory and clear ownership. Record comparable reference inputs, presentation paths, failure cases and target controls before replacing game code. |
 
-Preserve each game's random sequence and range mappings during migration.
-AGONOIDS uses `rng`. For AGONZONE, `rng16` matches all 65,536 input
-words on host and ADL. Verify seed derivation, stream separation and draw
-order in the consumer before replacing its local generators.
+### M2 and M3 — Game integrations
 
-M1 needs working text and recoverable scores as well as a viable direct
-and resident path. It does **not** require a universal renderer or a new
-benchmark suite. Before migration, ensure the existing Development controls
-can identify the profile, effective seed and budget, completed steps, stop
-reason, selected path and relevant game hashes. Use existing game reports
-and fixtures. A transport error must invalidate the observation even when
-the step controller already says complete. Do not silently relabel a fallback.
+AGONOIDS adopted the common modules first. Its 0.2.2 integration uses
+agonvec 0.1.4 with `rng`, automatic audio and resident glyph banks.
+Use wave 1 and wave 10 as matching controls. Presentation supports both
+aspects; gameplay coordinates and Q8 rounding stay with the game.
 
-### M2 — Integrate AGONZONE first
+The AGONZONE 0.2.0 integration branch subsequently adopted agonvec 0.1.10,
+including `rng16`, relative text, externally fenced resident groups and
+audio, and the initials editor. `rng16` matched all 65,536 input words on
+host and ADL. Projection, HUD updates and normal session reports remain
+game-local. Keep the original 0.2.0 controls distinct from the integration.
 
-Z already has both aspects, direct and resident references, a comparable
-runtime subset, confirmed-frame tests and separate builds. It can expose
-transport or layout mistakes without changing a 2D world's dimensions.
-
-1. **24 — Freeze controls and connect startup.** Pin the three libraries as
-   needed. Verify the runtime link separately from CLI/config adoption.
-   Adapt Development profiles and existing suite checks. Preserve normal
-   Release session statistics. Cap the simulation batch by the remaining
-   budget and credit only actual updates, including a partial final batch.
-2. **25 — Replace the drawing boundary.** Compare direct output first, then
-   transport, residency and the existing model programs in small changes.
-   Check Z's stationary reference in both aspects, early sends, busy IDs
-   and failed confirmations. Leave projection specialized unless a measured
-   `clip` or `project3d` extraction passes its own equivalence check.
-3. **26 — Adopt common text, scores, input and sound one boundary at a
-   time.** Preserve HUD cells, overlays, initials, entry gating, audio
-   timing and demo behavior. Check seeded PLAY and the existing session
-   output. Remove superseded code at each accepted boundary.
-4. **27 — Accept Z.** Compare both builds, both aspects, direct/resident
-   equivalence, simulation and input hashes, confirmed windows, traffic,
-   longest frames, stack and binary deltas against matching controls.
-
-### M3 — Integrate AGONOIDS
-
-1. **28 — Capture a matching 0.2.1 control.** Preserve 4:3 wave 1 and wave
-   10 workloads before edits. Older renderer timings are not a substitute.
-   Adopt common CLI and scores before switching runtime: remove the old
-   score conversion and duplicate helpers. Check the link separately.
-   Move fixed-tick benchmark controls to Development only.
-2. **29 — Migrate at 4:3.** Replace direct packing, owned resident paths,
-   text, input and audio incrementally. Preserve precomputed angles, Q8
-   rounding, HUD, selected port, collision behavior and submission semantics.
-   Evaluate a different completion strategy only as a separate experiment.
-3. **30 — Validate widescreen separately.** Decide logical width and seam
-   rules first. Update world, collision and autopilot bounds consistently;
-   verify local shapes, anchors, extreme HUD counts, wrapping and a separate
-   wide reference. Recheck the 4:3 control. Remove obsolete paths.
+Both use shared startup, timing, input, score persistence and Development
+benchmark export. AGONOIDS counts submissions, AGONZONE confirmations.
+Preserve the profile, effective seed, step budget, actual updates, stop
+reason and game hashes. A failed transport invalidates the observation.
 
 ### M4 — Consolidate and prepare releases
 
-**31.** Reconcile only the duplication still demonstrated by both migrations.
-Decide whether optional statistics, reporting or a small measurement adapter
-earn a common home. Keep submission and confirmation labels distinct.
-Validate the shared benchmark CSV schema during integration. Defer histogram
-suites, renderer comparisons and replay tools until needed; retain working
-game-local reports meanwhile.
+Update both consumers to the [pinned source trees](BUILD.md#consumer-makefile).
+Use the 0.1.11 load flag in AGONZONE instead of observing FatFS calls.
+Check AGONOIDS header dependencies and build provenance. Keep working
+game-local reports and the distinction between submitted and confirmed frames.
 
-**32.** Verify selected and excluded modules, dependency revisions, map
+Verify selected and excluded modules, dependency revisions, map
 contents, reproducible clean builds, stack margins and game acceptance on
 matching targets. Prepare versioned source snapshots and build instructions
 for each library and consumer. Release preparation is separate from publishing.
 
 ### M5 — Validate a third consumer (provisional)
 
-**33.** Start with a small 2D selection and one visible terrain strip.
+Start with a small 2D selection and one visible terrain strip.
 Check clipping, seams, fractional horizontal motion, distinct layer speeds,
 input with separate actions and worst-case wire traffic. Compare with Z's
 cyclic panorama before extracting any strip arithmetic. Add no camera,
 layer graph, terrain generator or particle engine on speculation.
 
-## Decisions still open
-
-- **Before text adoption:** select sizes and prepared captions per consumer.
-- **Before 17–22:** verify second-button availability on target hardware;
-  determine ID ranges, upload budgets, audio channel plans and acceptable
-  fallback per consumer. A header bit alone is not a hardware guarantee.
-- **Before each migration:** choose reference locks, audio and autopilot
-  requirements, workload hashes and acceptable performance deltas. Consider
-  moving the private MOS lookup bridge into the runtime only if it can
-  provide the same checked interface without forcing a new dependency.
-- **After two consumers:** revisit optional projection, statistics, UI and
-  reporting boundaries using actual costs. A third consumer may change the
-  case for a helper; it does not determine today's public API.
-
-## Perspektivische Themen
+## Longer-term options
 
 These are long-term options. None is a prerequisite for current library
 development, game integration or publication.
+
+- Revisit projection, statistics, UI and reporting only where the consumers
+  demonstrate a shared need. Move the private MOS lookup bridge only if
+  the checked interface can be preserved without a new mandatory dependency.
 
 - Consolidate the Agon development platform with reproducible compiler
   regression tests, documented runtime and toolchain dependencies, license

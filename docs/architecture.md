@@ -5,8 +5,11 @@ Games own their rules, models and state. Support native 4:3 and 16:9 layouts
 through shared display parameters. Use C and eZ80 assembly where needed.
 
 Consumers select source modules, with no fixed binary ABI. Keep optional
-code and storage in the owning module. Pin development dependencies as Git
-submodules and ship complete source snapshots with releases.
+code and storage in the owning module. The [consumer build](../BUILD.md#consumer-makefile)
+uses separate, externally supplied sibling trees with overridable paths.
+Check package versions in the game Makefile and record the full commit ID
+of each tree separately. Distribute complete Git source archives for the
+game and its selected libraries. No submodule checkout is required.
 
 ## Startup and benchmark policy
 
@@ -26,7 +29,9 @@ Platform, emulator, host OS and host architecture are independent user
 declarations. Missing information stays unknown. No automatic detection
 is planned for the initial implementation.
 
-One benchmark system will cover control, measurement, CSV output and
-analysis tools. Reference profiles bypass environment **settings** while
+Development builds share [benchmark control](benchmark.md) and
+[schema-2 CSV output](benchmark-csv.md). Games own the measurements:
+AGONOIDS counts submitted frames, AGONZONE counts confirmed frames.
+Reference profiles bypass environment **settings** while
 retaining descriptive environment **metadata** for reporting. Metadata
 must never change simulation, measurement flow or deterministic hashes.

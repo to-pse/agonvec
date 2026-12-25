@@ -62,7 +62,8 @@ the sorted, hyphen-separated resolved module names to prevent stale links. Relea
 the host and `-Oz` on ADL. The check script uses `grep` and `sha256sum` on
 Linux and leaves the second build in place.
 
-Only standalone ADL tests link the SDK runtime. Copy `smoke.bin` to a
+The top-level ADL tests link the SDK runtime. The isolated `store.mk`
+and `csv.mk` fixtures use the addon instead. Copy `smoke.bin` to a
 test SD directory on MOS 3.0+ and enter `RUNBIN smoke.bin` to see the
 version, target and profile. Building the file does not run it.
 
@@ -254,12 +255,49 @@ real MOS environment reads and complete file bytes on the host. See
 
 ## Consumer makefile
 
+Use agondev 0.23. AGONOIDS and AGONZONE build from separate source
+directories beside the game. The paths below are relative to the game
+root; set the variables to absolute paths for another layout.
+
+| Default path | Override | Version source | Build input |
+|---|---|---|---|
+| `../agonvec` | `AGONVEC_DIR` | `AGONVEC_VERSION` in [version.h](include/agonvec/version.h), 0.1.11 | [module manifest](mk/agonvec.mk), headers and selected sources |
+| `../agonruntime-addon` | `AGONRUNTIME_ADDON_DIR` | `AGONRUNTIME_ADDON_VERSION` in `runtime.mk`, 0.1.5 | Both games build a private runtime per profile |
+| `../ez80math` | `EZ80MATH_DIR` | `EZ80MATH_VERSION` in `public/ez80math.h`, 0.1.10 | Optimized AGONZONE only: `make lib`, then link `lib/libez80math.a` |
+
+Each game Makefile checks the versions accepted by that game revision.
+Older revisions may require an earlier agonvec. Pin each dependency to
+a full Git commit ID in the consumer's build record. Compare `git rev-parse HEAD`
+in each clean checkout with that record; a matching version alone cannot
+identify the sources. The library does not fetch dependencies.
+
+For distribution, export the game and each required library separately
+from their recorded commits. For example, with `AGONVEC_COMMIT` set to
+the recorded ID:
+
+```sh
+git -C ../agonvec archive --format=tar --prefix=agonvec/ "$AGONVEC_COMMIT" > agonvec.tar
+```
+
+Unpack the complete trees as siblings. Keep the IDs and
+archive hashes with the build instructions, including the toolchain and
+profile. Retain build scripts, license texts and notices. A source archive
+has no local Git history; see [build provenance](docs/benchmark-csv.md#build-provenance)
+for the difference between recorded origin and observed Git state.
+
 ```make
+AGONVEC_DIR ?= ../agonvec
 AGONVEC_MODULES := config
-include third_party/agonvec/mk/agonvec.mk
+include $(AGONVEC_DIR)/mk/agonvec.mk
 CPPFLAGS += $(AGONVEC_CPPFLAGS)
 SOURCES  += $(AGONVEC_SOURCES)
 ```
+
+Apply the flags to every affected translation unit. Use separate object
+directories for different profiles and selections. Track transitive public
+headers and private headers in rebuild rules and in Development input
+lists, including `src/resident_internal.h` for resident I/O and
+`src/audio_internal.h` for audio. Rebuild when changing pins.
 
 Set the space-separated module list before inclusion. `cli` adds `decimal`
 once for seed parsing. `AGONVEC_SELECTED` shows the resolved list. Select
@@ -267,7 +305,8 @@ once for seed parsing. `AGONVEC_SELECTED` shows the resolved list. Select
 `decimal` alone has no module dependencies. `config` selects
 `src/config.c`. For an ADL consumer, `mos_env` independently selects
 `src/mos_env.c` and `src/mos_lookup.asm` (assemble with `-march=ez80+full`
-and the SDK include directory). The fragment defaults to headers only.
+and the selected runtime's include directory for `agon/mos.inc`).
+The fragment defaults to headers only.
 Unknown names stop Make. The fragment adds no build rules, toolchain,
 libraries or linker options. The application compiles the chosen sources
 and owns the final link.
@@ -351,7 +390,8 @@ adds the interactive detector to `input`. `input_cli` adds `input`, `cli`
 and `decimal` and enables `AGONVEC_INPUT_CLI` in `AGONVEC_CPPFLAGS`. Use
 the flags consistently in all sources to agree on `av_cli_args` layout.
 The MOS adapter needs `resetJoysticks`, `getJoystickButtons` and
-`mos_getkbmap`. Check these symbols before using a reduced runtime.
+`mos_getkbmap`. AGONRUNTIME-ADDON 0.1.5 supplies these, the direct FatFS
+wrappers for `scorestore` and the `__bdivu` helper used by font setup.
 
 The optional [benchmark module](docs/benchmark.md) requires
 `CONFIG=development` before inclusion. Make rejects other profiles. It adds

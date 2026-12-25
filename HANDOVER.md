@@ -1,23 +1,47 @@
-# Development handover
+# Development handover — agonvec 0.1.11
 
-The 0.1.10 development tree provides startup configuration, CLI parsing,
-Development-only benchmark control, direct PLOT output, display geometry,
-vector font data with logical metrics, direct text output, highscore tables,
-an in-memory highscore file codec, MOS score persistence, timing, input,
-a highscore initials editor, ordered VDP transport, resident lists,
-text fields, resident glyphs, a shared score page, VDP audio and two game RNGs.
-AGONOIDS and AGONZONE use selected modules. Read [DESIGN.md](DESIGN.md)
-for constraints and [ROADMAP.md](ROADMAP.md#development-version-history)
-for the version history. Consumer version pins are updated separately.
+Start with the [module guide](README.md#module-guide), [build contract](BUILD.md#consumer-makefile)
+and [design constraints](DESIGN.md). The [changelog](ROADMAP.md#development-version-history)
+tracks library changes. Consumer pins are updated separately.
 
-New in 0.1.10: select [`rng16`](docs/rng.md#one-word-rng16) for the
+## Current integration
+
+New in 0.1.11: [av_scorestore_load_ex](docs/scorestore.md#detecting-io-errors-during-recovery)
+reports any read-side I/O error among the copies actually tried, including
+before a successful fallback. Use a separate caller-owned `bool` to gate
+saving until the next load. The old entry point passes `NULL`. The host
+fixture checks both paths and their I/O order. Before the version bump,
+`store15` passed with addon 0.1.5 under MOS 3.0.2 on disposable FAT16
+and HostFS media.
+
+Both games already integrate selected modules but predate this interface:
+
+- AGONOIDS 0.2.2 uses agonvec 0.1.4, automatic audio, resident text and
+  `rng`. When updating, include `resident_io.o` in header rules, track
+  `src/resident_internal.h` and `src/audio_internal.h` in both dependencies
+  and provenance. Include `config.h` and `env.h` for display and text
+  users. Development `main.o` also needs `benchmark_csv.h`, `csv.h`,
+  `csv_wide.h`, `mos_env.h`, `report_meta.h` and `report_platform.h`.
+- AGONZONE 0.2.0's integration branch uses agonvec 0.1.10, measured VDP
+  fences, resident groups, relative text, external audio, `rng16` and
+  `scoreedit`. Replace its load-time FatFS observer with the new flag
+  when updating the game. Keep write protection in the game.
+
+Both use AGONRUNTIME-ADDON 0.1.5. Only optimized AGONZONE also uses
+ez80math 0.1.10. Verify the selected revisions and actual link maps on
+adoption. The isolated comparisons below are historical, not acceptance
+results for the new pins.
+
+## Earlier additions and isolated consumer comparisons
+
+Since 0.1.10, select [`rng16`](docs/rng.md#one-word-rng16) for the
 AGONZONE Xorshift16(7,9,8) transition. `av_rng16_next` advances one
 caller-owned word once and returns the new word. Zero stays zero.
 Keep seed derivation, byte selection, range mapping and draw order in
 the game. The ADL routine uses 34 B of code and no temporary stack.
 The shared `rng23` fixture checks all 65,536 inputs when `rng16` is selected.
 
-The isolated AGONOIDS 0.1.10 pin check kept `rng_adl.o` byte-identical
+The isolated agonvec 0.1.10 pin check in AGONOIDS kept `rng_adl.o` byte-identical
 and omitted `rng16_adl.o` in both profiles. The longer version string
 added one byte in Release and two in Development (CLI and build metadata).
 DATA, BSS and runtime membership stayed the same. This was a link check.
@@ -29,7 +53,7 @@ The caller must ensure the GP request followed the last audio write on the
 same transport, no later audio write intervened and replies are unambiguous.
 Keep the cursor barrier for stop and busy checks.
 
-The isolated AGONOIDS 0.1.9 pin check produced byte-identical link maps,
+The isolated agonvec 0.1.9 pin check in AGONOIDS produced byte-identical link maps,
 `audio.o` and `vdp.o` in both profiles compared with 0.1.8. Only version
 and build identity bytes changed in the binaries. This was a link check;
 the W1 results below are from 0.1.8.
@@ -45,16 +69,12 @@ Development can select `audio_diagnostics` for checked probes. Use
 automatic GP and flushing. Both selections need `src/audio_internal.h`
 in manual header dependencies and build provenance.
 
-The isolated AGONOIDS 0.1.8 pin check linked only automatic audio.
+The isolated agonvec 0.1.8 pin check in AGONOIDS linked only automatic audio.
 Both binaries grew by 23 B over 0.1.7. W1 with sound matched all states,
 MOS packets, audio state samples and benchmark values apart from build identity.
 The 239 PLAY calls on stopped slots and 471 retriggers account for all
 3,311 extra instructions in the measured window. Peak stack including
-CSV stayed at 1,215 B. For adoption, add `src/audio_internal.h` to the
-`audio.o` prerequisites and `AV_INPUTS` alongside the pending resident
-and display dependencies below. Also track the Development `main.o`
-dependencies on benchmark CSV, CSV, wide CSV, MOS environment and
-report metadata/platform headers.
+CSV stayed at 1,215 B.
 
 Since 0.1.7: select [`text_relative`](docs/text.md#bank-free-relative-programs)
 for prepared glyph bytes or a cell MOVE followed by relative strokes.
@@ -65,17 +85,16 @@ require external completion. Drain measured GP first; after a terminal
 fault call split leave once and preserve the error. Existing bundled mode
 calls still drain automatically.
 
-An isolated AGONOIDS 0.1.7 pin check kept `text_resident`, one encoder,
+An isolated agonvec 0.1.7 pin check in AGONOIDS kept `text_resident`, one encoder,
 one `resident_io.o` and bundled mode calls. Both binaries grew by 62 B
 over 0.1.6. W1 with sound matched all states, MOS packets, measured
 instructions, model cycles and peak stack. The four font banks took
-83,228 fewer instructions to prepare. For adoption, add `resident_io.o`
-to the header dependency rules, track `src/resident_internal.h` there
-and in build provenance, and include the transitive `config.h` and
-`env.h` dependencies of display and text users.
+83,228 fewer instructions to prepare.
+
+## Module notes and focused checks
 
 [Numbered CSV](docs/csv.md) supports AGONRUNTIME-ADDON 0.1.2 and 0.1.5.
-AGONOIDS Development uses the optional [schema-2 exporter](docs/benchmark-csv.md).
+Both games use the optional Development [schema-2 exporter](docs/benchmark-csv.md).
 Keep the run and request snapshots alive through export; sample metadata
 at startup, write after the last measurement. The isolated checks in
 [BUILD.md](BUILD.md#benchmark-csv-checks) include generated metadata,
@@ -113,7 +132,7 @@ releasing the whole bank, also after partial setup. `res20` uses simulated
 buffers and real GP. Run `make residenttest` for the pending graphical
 check of pixel colour, swaps, repeated calls, trails and Esc cleanup.
 
-New in 0.1.6: select `resident_group` for
+Since 0.1.6, select `resident_group` for
 [externally fenced groups](docs/resident.md#externally-fenced-groups).
 Plan lower, immutable source ranges and separate replaceable slots.
 Complete measured GP before group I/O. The caller owns
@@ -141,7 +160,8 @@ uses a separate optional flush and preserves unrelated flags. Both pixel
 APIs latch a timeout on a missing reply. Ordinary calls retain their
 24-bit timing and packet boundaries. Budget 689 more code bytes in
 `vdp.o` and check `__lsub` and `__lcmpu` in reduced runtimes.
-The AGONZONE consumer still needs its own integration and timing checks.
+AGONZONE uses measured fences for confirmed frames. Keep those timings
+separate from submission-based measurements.
 
 [Initials editor](docs/scoreedit.md): seed `scoreedit` with the held mask,
 ASCII key and current tick. Poll once per sample. Only the finishing update
@@ -161,8 +181,8 @@ only after delivery. Use the same tick sample for optional repeat; 36/10
 ticks match the games' 18/5 steps. `input_auto` and `input_cli` are
 independent additions. Pass the benchmark flag to detection at startup.
 `input17` checks all 4,096 port combinations. Fab CLI returned all GPIO
-bits low, so physical release needs a separate check. The reduced runtime
-manifest lacks the `mos_getkbmap` wrapper used to cache the bitmap pointer.
+bits low, so physical release needs a separate check. The addon supplies
+`mos_getkbmap` for caching the bitmap pointer since 0.1.3.
 
 [Timing](docs/clock.md): sample `av_mos_now()` once and reuse the low
 24-bit tick value. MOS advances by two per VBlank; 120 ticks/s is nominal
@@ -177,8 +197,8 @@ without changing files. A save rechecks all copies, protects a sole valid
 temporary file, verifies the new bytes and rotates. Only `AV_SCORESTORE_OK`
 means saved; preserve unsaved RAM scores on failure. Select the module via
 the manifest to enable codec inspection. `store15` uses a disposable Fab SD
-and checks the resulting files. The target needs the MOS 3 FatFS wrappers;
-check their availability before using a reduced runtime.
+and checks the resulting files. The addon supplies the required MOS 3
+FatFS wrappers since 0.1.4.
 
 [scorecodec](docs/scorecodec.md) reads both legacy formats and writes only
 `AGONVEC-HIGHSCORES-1`. Supply the exact game ID and a complete, immutable
@@ -205,8 +225,7 @@ metrics for heights 6…72. `font11` checks representative events and metrics
 via RUNBIN; host tests compare every path. Preserve the consumer's choice
 of missing glyph, size fallback and odd-width centering. Use one cursor per
 traversal. The host text check shares the original ASCII reference paths.
-The SDK supplies `__bdivu` for size setup; verify availability before linking
-with a reduced runtime.
+The SDK and addon 0.1.5 supply `__bdivu` for size setup.
 
 Initialize [display](docs/display.md) once per layout. Keep raster anchors
 fixed and round each logical X offset from the same origin. `display10`
