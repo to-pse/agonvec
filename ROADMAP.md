@@ -28,7 +28,7 @@ entry is a hypothesis.
 | [`text_relative`](docs/text.md#bank-free-relative-programs) | Bank-free glyph programs or cell MOVE + relative strokes; adds `text` | Z/S, setup and drawing, both builds | 844 B code plus shared encoder; up to 108 B output per visible cell |
 | [`scores`](docs/scores.md) | Caller storage, initials and score → rank or stable insertion; independent | Z/A/S, score handling, both builds | 624 B code; 5 B per table plus 7 B per place |
 | [`scorecodec`](docs/scorecodec.md) | Game ID and byte span ↔ table; adds `scores`, `decimal` | Z/A/S, load and save, both builds | 2,038 B code + 72 B constants; caller buffer |
-| [`scorestore`](docs/scorestore.md) | Paths, game ID, table and work span → load source or save status; adds `scorecodec`, uses MOS 3 FatFS | Z/A/S, load and save, both builds | 1,549 B code + 6 B constants; 227 B codec inspection plus FatFS wrappers |
+| [`scorestore`](docs/scorestore.md) | Paths, game ID, table and work span → load source with optional I/O flag or save status; adds `scorecodec`, uses MOS 3 FatFS | Z/A/S, load and save, both builds | 1,616 B code + 6 B constants; 227 B codec inspection plus FatFS wrappers |
 | [`clock`](docs/clock.md) | Explicit ticks → bounded fixed steps and phase; independent. Header-only intervals and optional MOS sample | Z/A/S, each sample, both builds | 310 B code; 8 B state |
 | [`stats`](docs/clock.md#optional-statistics) | Explicit samples and events → elapsed-window frame and step rates; independent | Z/A/S as needed, both builds | 380 B code; 11 B state and 14 B output |
 | [`input`](docs/input.md) | Keyboard map and port word → three masks; inline merge, edges, gate and repeat | Z/A/S, each sample, both builds | 108 B ADL sampler; 3 B sample, 3 B per edge state |

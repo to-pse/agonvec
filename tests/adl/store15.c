@@ -25,9 +25,10 @@ static const char *run(void)
     static const av_scorestore mixed = STORE("mixed", "AGONOIDS", ".his");
     av_scores t;
     av_score_format format;
+    bool io = true;
     work[0] = work[189] = '!';
     if (!av_scores_init(&t, rows, 10)) return "init";
-    if (av_scorestore_load(&zone, &t, &format) != AV_SCORESTORE_PRIMARY ||
+    if (av_scorestore_load_ex(&zone, &t, &format, &io) != AV_SCORESTORE_PRIMARY || io ||
         format != AV_SCORE_FORMAT_AGONZONE || t.count != 1 || rows[0].score != 123)
         return "legacy zone";
     if (ffs_rename(zone.primary, zone.backup) != FR_EXIST ||
@@ -44,10 +45,16 @@ static const char *run(void)
     if (av_scorestore_load(&broken, &t, NULL) != AV_SCORESTORE_BACKUP ||
         rows[0].score != 789 || av_scorestore_save(&broken, &t) != AV_SCORESTORE_OK)
         return "invalid primary";
-    if (av_scorestore_load(&missing, &t, &format) != AV_SCORESTORE_BACKUP ||
-        format != AV_SCORE_FORMAT_AGONVEC || rows[0].score != 321) return "missing primary";
-    if (av_scorestore_load(&large, &t, &format) != AV_SCORESTORE_INVALID ||
-        t.count != 1 || rows[0].score != 321) return "excess";
+    /* A missing parent directory is FR_NO_PATH, not FR_NO_FILE. */
+    av_scorestore inaccessible = missing;
+    inaccessible.primary = "/absent/m15.hi";
+    if (av_scorestore_load_ex(&inaccessible, &t, &format, &io) != AV_SCORESTORE_BACKUP ||
+        !io || format != AV_SCORE_FORMAT_AGONVEC || rows[0].score != 321) return "I/O fallback";
+    if (av_scorestore_load_ex(&missing, &t, &format, &io) != AV_SCORESTORE_BACKUP ||
+        io || format != AV_SCORE_FORMAT_AGONVEC || rows[0].score != 321) return "missing primary";
+    if (av_scorestore_load_ex(&large, &t, &format, &io) != AV_SCORESTORE_INVALID ||
+        io || format != AV_SCORE_FORMAT_AGONVEC || t.count != 1 || rows[0].score != 321)
+        return "excess";
     if (ffs_unlink(large.primary) != FR_OK ||
         ffs_rename("/fit15.hi", large.primary) != FR_OK ||
         av_scorestore_load(&large, &t, NULL) != AV_SCORESTORE_PRIMARY ||

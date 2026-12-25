@@ -20,7 +20,7 @@ make AGONVEC_MODULES=text_relative test-text adl # also check relative programs 
 make AGONVEC_MODULES=scores test adl            # in-memory ranking and scores13.bin
 make AGONVEC_MODULES=scorecodec test adl        # file formats and codec14.bin
 make AGONVEC_MODULES=scorestore test            # codec inspection and injected host I/O
-make -f tests/adl/store.mk                     # isolated store15.bin, AGONRUNTIME-ADDON 0.1.4
+make -f tests/adl/store.mk                     # isolated store15.bin, AGONRUNTIME-ADDON 0.1.5
 make AGONVEC_MODULES=csv test adl               # injected host I/O, csv25 and csvfull (see below)
 make AGONVEC_MODULES=clock test adl             # fixed simulation steps
 make AGONVEC_MODULES=stats test adl             # independent frame and step rates
@@ -140,11 +140,15 @@ heights and both aspects.
 `codec14` imports both legacy formats and checks exact version 1 bytes,
 round trips and rejection paths in memory.
 Build `store15` with `tests/adl/store.mk` for an isolated link against
-AGONRUNTIME-ADDON 0.1.4 (default `ADDON=../agonruntime-addon`). Run it only
+AGONRUNTIME-ADDON 0.1.5 (default `ADDON=../agonruntime-addon`). The original
+0.1.4 reference is also accepted. Use a fresh `OBJDIR` when switching
+add-on trees and pass its `store15.bin` to the checker. Run it only
 through its checker. `--image` uses a disposable 32 MiB FAT16 image and
 requires `mkfs.fat`, `fsck.fat` and `mcopy`; omit it for a temporary HostFS
 directory. The host checks all score files after MOS loads and rotates
 LF, CRLF and mixed legacy files, including a read-only 183-byte input.
+`store15` also checks that a missing parent directory and a missing file
+both allow backup recovery but only the former sets the load I/O flag.
 `clock16` checks the live MOS counter and synthetic cases for the selected
 timing modules. The host timing tests use synthetic samples only.
 `input17` checks the MOS bitmap and GPIO reads against SDK accessors, then

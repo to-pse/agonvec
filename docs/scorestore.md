@@ -4,8 +4,9 @@ Select `scorestore` and include
 [`<agonvec/scorestore.h>`](../include/agonvec/scorestore.h). This adds
 [`scorecodec`](scorecodec.md), [`scores`](scores.md) and `decimal`. Use
 the selection's `AGONVEC_CPPFLAGS` for all sources. The store requires
-the MOS 3 FatFS calls in agondev 0.23. AGONRUNTIME-ADDON 0.1.4 provides
-all eight wrappers. The store has no graphics or input dependency.
+the MOS 3 FatFS calls in agondev 0.23. AGONRUNTIME-ADDON 0.1.5 provides
+all eight wrappers, available since 0.1.4. The store has no graphics or
+input dependency.
 
 ## Example: ten places
 
@@ -42,7 +43,7 @@ whether to continue with an empty table, report a failure or retry.
 `av_scorestore` holds four borrowed, NUL-terminated strings (`game`,
 `primary`, `backup`, `temporary`), a writable `buffer` and its byte `size`.
 Keep the strings, configuration, initialized table, rows, buffer and optional
-format output alive and separate throughout each call. Buffer contents
+outputs alive and separate throughout each call. Buffer contents
 are scratch. No state or open handle is kept between calls.
 
 | Exact game ID | Primary (P) | Backup (B) | Temporary (T) |
@@ -77,6 +78,27 @@ read without EOF is an I/O failure; a full buffer without EOF is oversized.
 An exact fit with EOF is accepted. Even a close error prevents publication.
 Zero bytes are invalid. An old AGONOIDS file ending at a complete row
 boundary may already have been truncated; its format cannot detect that.
+
+### Detecting I/O errors during recovery
+
+`av_scorestore_load_ex(&store, &table, &format, &had_io_error)` performs
+the same load and returns the same result. The optional `bool` output is
+cleared before argument validation. It becomes true if **any attempted
+copy** encounters an I/O error, even if a later copy loads successfully.
+Passing `NULL` for this output is equivalent to `av_scorestore_load`.
+Neither call retries a read or inspects copies after the first success.
+
+An open failure other than `FR_NO_FILE`, a short read without EOF, a
+reported count above the requested size, a file error or a failed close
+sets the flag. Missing, malformed, incompatible and oversized files alone
+do not. In particular, a full buffer without EOF is a size conflict.
+
+For example, an inaccessible P followed by a valid B returns
+`AV_SCORESTORE_BACKUP` with `had_io_error == true`. A missing P followed
+by the same B returns `AV_SCORESTORE_BACKUP` with `had_io_error == false`.
+To protect files after a transient read error, keep the flag in the game
+until the next load and skip the save call while it is set. The store does
+not retain the flag or change its save policy.
 
 ## Saving and recovery
 
@@ -146,7 +168,7 @@ failed installation.
 
 ## Cost and limits
 
-ADL `-Oz`, agondev 0.23: `scorestore.o` has 1,549 bytes of code, 6 bytes
+ADL `-Oz`, agondev 0.23: `scorestore.o` has 1,616 bytes of code, 6 bytes
 of constants and no mutable static data. Store inspection adds 227 bytes
 to the codec. The eight direct FatFS wrappers total 133 bytes if none
 are already linked.
@@ -154,6 +176,12 @@ For ten places the table, configuration and 188-byte buffer total 281 bytes,
 excluding strings and stack. Verification uses one 36-byte `FIL` and a
 32-byte comparison block inside the 85-byte stage frame. The save frame
 adds 24 bytes, plus call overhead and MOS stack use.
+
+The shared load frame is 17 bytes. Calling `av_scorestore_load_ex` directly
+uses one additional three-byte argument slot compared with the original
+three-argument implementation. The optional flag occupies one caller byte.
+The compatibility wrapper `av_scorestore_load` adds 18 stack bytes while
+the shared load runs (saved IX, four arguments and a return address).
 
 The emulator checks exercise MOS 3.0.2 with HostFS and FAT16 images. The store checks
 reported counts, status and visible file contents. A failed close is

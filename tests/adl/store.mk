@@ -14,8 +14,8 @@ ASM := $(prefix)as
 AR := $(prefix)ar
 OBJDIR := build/adl/store-links
 include $(ADDON)/runtime.mk
-ifneq ($(AGONRUNTIME_ADDON_VERSION),0.1.4)
-$(error Expected AGONRUNTIME-ADDON 0.1.4)
+ifeq ($(filter 0.1.4 0.1.5,$(AGONRUNTIME_ADDON_VERSION)),)
+$(error Expected AGONRUNTIME-ADDON 0.1.4 or 0.1.5)
 endif
 
 sources := tests/adl/store15.c $(patsubst $(AGONVEC_ROOT)/%,%,$(AGONVEC_SOURCES))

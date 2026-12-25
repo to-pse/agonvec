@@ -30,8 +30,19 @@ static FIL *opened;
 static unsigned changes, opens, reads;
 static bool staged;
 
+/* P/B/T = open that path, r = read, e = EOF, s = status, c = close. */
+static const char *expected_ops;
+
+static void observe(char op)
+{
+    if (expected_ops) {
+        CHECK(*expected_ops == op);
+        ++expected_ops;
+    }
+}
+
 enum fault {
-    NONE, OPEN, SHORT_READ, READ_ERROR, READ_CLOSE, WRITE_OPEN, ZERO_WRITE, SHORT_WRITE,
+    NONE, OPEN, SHORT_READ, EXCESS_COUNT, READ_ERROR, READ_CLOSE, WRITE_OPEN, ZERO_WRITE, SHORT_WRITE,
     WRITE_ERROR, WRITE_CLOSE, REOPEN, SHORT_VERIFY, VERIFY_ERROR, VERIFY_CLOSE,
     CHANGED, EXTRA, REMOVE_B, REMOVE_P, MOVE_T_B, MOVE_P_B, INSTALL, RESTORE
 };
@@ -87,6 +98,8 @@ uint8_t ffs_fopen(FIL *f, const char *path, uint8_t mode)
 {
     unsigned id = index_of(path);
     CHECK(!opened);
+    if (expected_ops) CHECK(mode == FA_READ);
+    observe("PBT"[id]);
     ++opens;
     if (mode == FA_READ) {
         if (staged && fail(REOPEN)) return FR_DISK_ERR;
@@ -107,7 +120,10 @@ uint8_t ffs_fopen(FIL *f, const char *path, uint8_t mode)
 size_t ffs_fread(FIL *f, char *out, size_t n)
 {
     CHECK(opened == f && f->mode == FA_READ);
+    if (expected_ops) CHECK(n == store.size);
+    observe('r');
     ++reads;
+    if (!staged && f->id == target && fail(EXCESS_COUNT)) return n + 1;
     image *d = disk + f->id;
     if (n > d->length - f->pos) n = d->length - f->pos;
     if (n && ((!staged && f->id == target && fail(SHORT_READ)) ||
@@ -134,12 +150,14 @@ size_t ffs_fwrite(FIL *f, const char *data, size_t n)
 uint8_t ffs_feof(FIL *f)
 {
     CHECK(opened == f && f->mode == FA_READ);
+    observe('e');
     return f->pos == disk[f->id].length;
 }
 
 uint8_t ffs_ferror(FIL *f)
 {
     CHECK(opened == f);
+    observe('s');
     if (staged ? fail(f->mode == FA_READ ? VERIFY_ERROR : WRITE_ERROR)
                : f->id == target && fail(READ_ERROR)) return FR_DISK_ERR;
     return FR_OK;
@@ -148,6 +166,7 @@ uint8_t ffs_ferror(FIL *f)
 uint8_t ffs_fclose(FIL *f)
 {
     CHECK(opened == f);
+    observe('c');
     opened = NULL;
     if (staged ? fail(f->mode == FA_READ ? VERIFY_CLOSE : WRITE_CLOSE)
                : f->id == target && fail(READ_CLOSE)) return FR_DISK_ERR;
@@ -179,7 +198,7 @@ uint8_t ffs_rename(const char *from, const char *to)
 }
 
 /* Every load must be read-only, even following an interrupted rotation. */
-static void load(av_scorestore_result expected, uint32_t first)
+static void load_once(av_scorestore_result expected, uint32_t first, bool extended, bool *io)
 {
     av_score_entry rows[10], before[10];
     av_scores t;
@@ -189,7 +208,9 @@ static void load(av_scorestore_result expected, uint32_t first)
     memcpy(snapshot, disk, sizeof disk);
     unsigned old = changes;
     av_score_format format = AV_SCORE_FORMAT_AGONOIDS;
-    CHECK(av_scorestore_load(&store, &t, &format) == expected);
+    av_scorestore_result result = extended ? av_scorestore_load_ex(&store, &t, &format, io)
+                                          : av_scorestore_load(&store, &t, &format);
+    CHECK(result == expected);
     CHECK(!opened && changes == old && !memcmp(disk, snapshot, sizeof disk));
     CHECK(t.entries == rows && t.capacity == 10 && work[0] == '!' && work[189] == '!');
     if (first) {
@@ -199,6 +220,69 @@ static void load(av_scorestore_result expected, uint32_t first)
         CHECK(format == AV_SCORE_FORMAT_AGONOIDS && t.count == 1);
         CHECK(!memcmp(before, rows, sizeof rows));
     }
+}
+
+static void load(av_scorestore_result expected, uint32_t first)
+{
+    load_once(expected, first, false, NULL);
+}
+
+/* Each entry point must independently match the same operation sequence. */
+static void traced_load(const char *ops, av_scorestore_result result, uint32_t first, bool io)
+{
+    bool error = !io;
+    expected_ops = ops;
+    load(result, first);
+    CHECK(!*expected_ops);
+    expected_ops = ops;
+    load_once(result, first, true, NULL);
+    CHECK(!*expected_ops);
+    expected_ops = ops;
+    load_once(result, first, true, &error);
+    CHECK(!*expected_ops && error == io);
+    expected_ops = NULL;
+}
+
+static void load_errors(void)
+{
+    reset(OLD, BAK, TMP);
+    fault = OPEN;
+    target = B;  /* Not visited after a successful primary. */
+    traced_load("Presc", AV_SCORESTORE_PRIMARY, 10, false);
+    CHECK(!triggered);
+    reset(NULL, BAK, TMP);
+    traced_load("PBresc", AV_SCORESTORE_BACKUP, 20, false);
+    reset("bad", BAK, TMP);
+    traced_load("PrescBresc", AV_SCORESTORE_BACKUP, 20, false);
+    reset(OIDS, NULL, TMP);
+    traced_load("PrescBTresc", AV_SCORESTORE_TEMPORARY, 30, false);
+    reset(HEADER "11\nEND\n", NULL, NULL);
+    traced_load("PrescBT", AV_SCORESTORE_INVALID, 0, false);
+    reset(NULL, NULL, NULL);
+    traced_load("PBT", AV_SCORESTORE_MISSING, 0, false);
+
+    for (enum fault f = OPEN; f <= READ_CLOSE; ++f) {
+        reset(OLD, BAK, TMP);
+        fault = f;
+        traced_load(f == OPEN ? "PBresc" : "PrescBresc", AV_SCORESTORE_BACKUP, 20, true);
+        put(B, "bad");
+        traced_load(f == OPEN ? "PBrescTresc" : "PrescBrescTresc",
+                    AV_SCORESTORE_TEMPORARY, 30, true);
+        put(P, NULL);
+        target = B;
+        traced_load(f == OPEN ? "PBTresc" : "PBrescTresc", AV_SCORESTORE_TEMPORARY, 30, true);
+        put(T, "bad");
+        traced_load(f == OPEN ? "PBTresc" : "PBrescTresc", AV_SCORESTORE_IO_ERROR, 0, true);
+    }
+
+    reset(OLD, BAK, TMP);
+    bool error = false;
+    fault = READ_CLOSE;
+    load_once(AV_SCORESTORE_BACKUP, 20, true, &error);
+    CHECK(error);
+    fault = NONE;
+    load_once(AV_SCORESTORE_PRIMARY, 10, true, &error);
+    CHECK(!error);
 }
 
 static void save(av_scorestore_result expected)
@@ -421,7 +505,13 @@ static void bounds(void)
     CHECK(av_scores_init(&table, rows, 10));
     reset(NULL, NULL, NULL);
     av_scorestore s = store;
+    bool error = true;
+    av_score_format kind = AV_SCORE_FORMAT_AGONOIDS;
+    CHECK(av_scorestore_load_ex(NULL, &table, &kind, &error) == AV_SCORESTORE_BAD_ARGUMENT);
+    CHECK(!error && kind == AV_SCORE_FORMAT_AGONOIDS && !table.count);
+    error = true;
     --s.size;
+    CHECK(av_scorestore_load_ex(&s, &table, NULL, &error) == AV_SCORESTORE_NO_SPACE && !error);
     CHECK(av_scorestore_load(&s, &table, NULL) == AV_SCORESTORE_NO_SPACE);
     CHECK(av_scorestore_save(&s, &table) == AV_SCORESTORE_NO_SPACE);
     s = store;
@@ -457,6 +547,8 @@ static void bounds(void)
     CHECK(av_scorestore_load(&s, &table, NULL) == AV_SCORESTORE_PRIMARY);
     CHECK(table.count == 255 && rows[254].score == UINT32_MAX);
     disk[P].data[disk[P].length++] = '!';
+    error = true;
+    CHECK(av_scorestore_load_ex(&s, &table, NULL, &error) == AV_SCORESTORE_INVALID && !error);
     CHECK(av_scorestore_load(&s, &table, NULL) == AV_SCORESTORE_INVALID && table.count == 255);
     CHECK(av_scorestore_save(&s, &table) == AV_SCORESTORE_CONFLICT && disk[P].length == 3872);
     CHECK(!opened && guard[0] == '!' && guard[sizeof guard - 1] == '!');
@@ -464,6 +556,7 @@ static void bounds(void)
 
 int main(void)
 {
+    load_errors();
     combinations();
     agonoids();
     faults();

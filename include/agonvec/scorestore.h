@@ -29,6 +29,11 @@ enum {
 av_scorestore_result av_scorestore_load(const av_scorestore *store, av_scores *table,
                                         av_score_format *format);
 
+/* Same load. If supplied, had_io_error is cleared before validation and
+ * set on any read-side I/O error, even if a later copy loads successfully. */
+av_scorestore_result av_scorestore_load_ex(const av_scorestore *store, av_scores *table,
+                                           av_score_format *format, bool *had_io_error);
+
 /* Only OK means saved. The table is never modified, even during recovery. */
 av_scorestore_result av_scorestore_save(const av_scorestore *store, const av_scores *table);
 

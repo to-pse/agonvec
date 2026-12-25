@@ -59,6 +59,13 @@ static av_scorestore_result read_copy(const av_scorestore *s, const char *path,
 av_scorestore_result av_scorestore_load(const av_scorestore *s, av_scores *t,
                                         av_score_format *format)
 {
+    return av_scorestore_load_ex(s, t, format, NULL);
+}
+
+av_scorestore_result av_scorestore_load_ex(const av_scorestore *s, av_scores *t,
+                                           av_score_format *format, bool *had_io_error)
+{
+    if (had_io_error) *had_io_error = false;
     av_scorestore_result result = check(s, t);
     if (result != AV_SCORESTORE_OK) return result;
     const char *paths[] = {s->primary, s->backup, s->temporary};
@@ -66,8 +73,10 @@ av_scorestore_result av_scorestore_load(const av_scorestore *s, av_scores *t,
     for (uint8_t i = 0; i < COPIES; ++i) {
         av_scorestore_result r = read_copy(s, paths[i], t, format, t->capacity);
         if (r == AV_SCORESTORE_OK) return AV_SCORESTORE_PRIMARY + i;
-        if (r == AV_SCORESTORE_IO_ERROR) result = r;
-        else if (r != AV_SCORESTORE_MISSING && result == AV_SCORESTORE_MISSING)
+        if (r == AV_SCORESTORE_IO_ERROR) {
+            if (had_io_error) *had_io_error = true;
+            result = r;
+        } else if (r != AV_SCORESTORE_MISSING && result == AV_SCORESTORE_MISSING)
             result = AV_SCORESTORE_INVALID;
     }
     return result;
