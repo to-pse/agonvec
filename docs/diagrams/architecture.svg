@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 342" font-family="DejaVu Sans, sans-serif" font-size="16" fill="#152e48" text-anchor="middle">
+  <title>Build inputs and runtime layers of an Agon vector application</title>
+  <rect width="760" height="342" rx="8" fill="#f1f5f8"/>
+  <rect x="14" y="16" width="154" height="215" rx="5" fill="#dbe6ef"/>
+  <text x="91" y="48" font-weight="bold">BUILD HOST</text>
+  <text x="91" y="90">GNU Make</text>
+  <text x="91" y="116">agondev 0.23</text>
+  <text x="91" y="157">Compile</text><text x="91" y="180">Assemble</text><text x="91" y="203">Link ADL BIN</text>
+  <rect x="204" y="16" width="542" height="57" rx="5" fill="#152e48"/>
+  <text x="475" y="40" fill="white" font-weight="bold">Application</text>
+  <text x="475" y="61" fill="white">Loop · game rules · resources · frame policy</text>
+  <path d="M168 125H202m-10-6 10 6-10 6" fill="none" stroke="#146b70" stroke-width="3"/>
+  <path d="M343 73v25m-6-10 6 10 6-10m258-15v25m-6-10 6 10 6-10M343 154v23m-6-9 6 9 6-9m258-14v23m-6-9 6 9 6-9M475 231v32m-6-10 6 10 6-10" fill="none" stroke="#526d82" stroke-width="2"/>
+  <rect x="204" y="99" width="269" height="55" rx="5" fill="#086965"/>
+  <text x="338" y="122" fill="white" font-weight="bold">AGONVEC</text><text x="338" y="143" fill="white">Selected sources</text>
+  <rect x="488" y="99" width="258" height="55" rx="5" fill="#fff3dc" stroke="#ba6317" stroke-dasharray="6 3"/>
+  <text x="617" y="122" font-weight="bold">EZ80MATH</text><text x="617" y="143">Optional archive</text>
+  <rect x="204" y="178" width="542" height="53" rx="5" fill="#dbe6ef"/>
+  <text x="475" y="200" font-weight="bold">Startup and runtime</text>
+  <text x="475" y="221">SDK or AGONRUNTIME-ADDON · helpers · MOS calls</text>
+  <rect x="14" y="264" width="475" height="62" rx="5" fill="#152e48"/>
+  <rect x="552" y="264" width="194" height="62" rx="5" fill="#086965"/>
+  <path d="M493 295h55m-9-6 9 6-9 6m-37-12-9 6 9 6" stroke="#526d82" stroke-width="2" fill="none"/>
+  <g fill="white"><text x="251" y="289" font-weight="bold">Agon · eZ80 / MOS</text>
+  <text x="251" y="313">System variables · keyboard · files · VDP I/O</text>
+  <text x="649" y="289" font-weight="bold">VDP</text><text x="649" y="313">Graphics · audio</text></g>
+</svg>

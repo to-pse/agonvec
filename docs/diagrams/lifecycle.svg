@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 252" font-family="DejaVu Sans, sans-serif" font-size="16" fill="#152e48" text-anchor="middle">
+  <title>Application lifetime with a fixed-step loop and one exit path</title>
+  <defs><marker id="end" orient="auto" markerWidth="7" markerHeight="7" refX="6" refY="3"><path d="M0 0L6 3 0 6Z" fill="#526d82"/></marker></defs>
+  <rect width="760" height="252" rx="8" fill="#f1f5f8"/>
+  <g fill="#152e48"><rect x="16" y="15" width="205" height="50" rx="5"/><rect x="277" y="15" width="205" height="50" rx="5"/><rect x="538" y="15" width="205" height="50" rx="5"/></g>
+  <g fill="#086965"><rect x="538" y="108" width="205" height="50" rx="5"/><rect x="277" y="108" width="205" height="50" rx="5"/><rect x="16" y="108" width="205" height="50" rx="5"/></g>
+  <g fill="white"><text x="118" y="46">Start · parse options</text><text x="379" y="46">Open video · input</text><text x="640" y="46">Prepare resources</text>
+  <text x="640" y="139">Sample input · clock</text><text x="379" y="139">0 … N updates</text><text x="118" y="139">Render if due · swap</text></g>
+  <rect x="277" y="193" width="466" height="44" rx="5" fill="#ffeac8"/>
+  <text x="510" y="221" font-weight="bold">Drain · release · restore mode · return to MOS</text>
+  <g fill="none" stroke="#526d82" stroke-width="2" marker-end="url(#end)">
+    <path d="M221 40h54"/><path d="M482 40h54"/><path d="M640 65v41"/><path d="M538 133h-54"/><path d="M277 133h-54"/>
+    <path d="M118 108V85H562V106"/><path d="M118 158v57h157"/>
+  </g>
+  <text x="193" y="206" fill="#97480f">Exit / fault</text>
+</svg>

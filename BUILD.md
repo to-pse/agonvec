@@ -253,6 +253,27 @@ selection directory. The emulator script checks both arithmetic runs,
 real MOS environment reads and complete file bytes on the host. See
 `fat-*/boot.log` there for the probe output.
 
+## Developer guide PDF
+
+Edit [the Markdown guide](docs/developer-guide.md) and its local illustrations.
+From the repository root, run:
+
+```sh
+python3 tools/build-guide.py
+```
+
+Use Python 3, `markdown-it-py`, Chromium, Poppler's `pdftotext` and the
+Liberation Sans, Liberation Mono and DejaVu Sans fonts. The reference
+build uses markdown-it-py 3.0.0 and Chromium 156 on Linux. No network
+access or ADL SDK is needed. The release artifact is
+`build/developer-guide.pdf`; the intermediate HTML is also under `build/`.
+Keep generated files out of source archives.
+
+The `<!-- page -->` markers delimit A4 sheets. The script generates the
+contents from level-two headings and uses [print styles](tools/guide.css).
+Use the same renderer and fonts for matching pagination. Inspect the PDF
+after edits, especially code, tables, figure labels and footer clearance.
+
 ## Consumer makefile
 
 Use agondev 0.23. AGONOIDS and AGONZONE build from separate source

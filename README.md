@@ -6,6 +6,8 @@ Select modules in [mk/agonvec.mk](mk/agonvec.mk) and compile the resolved
 sources with your game. Start with the [consumer makefile](BUILD.md#consumer-makefile)
 and [public headers](include/agonvec/).
 
+Read the [Architecture & Developer Guide](docs/developer-guide.md) for a first ADL application and a walkthrough of all three reference projects.
+
 **New in 0.1.11:** [score recovery](docs/scorestore.md#detecting-io-errors-during-recovery)
 can report a read error even when a later copy loads. Existing callers
 can keep using `av_scorestore_load`. See the [changelog](ROADMAP.md#development-version-history).

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 322" font-family="DejaVu Sans, sans-serif" font-size="16" fill="#152e48">
+  <title>Transforming a model to camera coordinates and projecting a point in plan view</title>
+  <rect width="760" height="322" rx="8" fill="#f1f5f8"/>
+  <g fill="#152e48"><rect x="12" y="14" width="167" height="60" rx="5"/><rect x="202" y="14" width="167" height="60" rx="5"/><rect x="392" y="14" width="167" height="60" rx="5"/></g>
+  <rect x="582" y="14" width="166" height="60" rx="5" fill="#086965"/>
+  <g fill="white" text-anchor="middle"><text x="95" y="38">Local vertices</text><text x="95" y="60">Rotate · place</text>
+  <text x="285" y="38">Camera space</text><text x="285" y="60">Translate · yaw</text>
+  <text x="475" y="38">Clip near plane</text><text x="475" y="60">Project x, y</text>
+  <text x="665" y="38">Clip viewport</text><text x="665" y="60">Emit edges</text></g>
+  <path d="M183 44h15l-6-6m6 6-6 6m181-6h15l-6-6m6 6-6 6m181-6h15l-6-6m6 6-6 6" fill="none" stroke="#526d82" stroke-width="2"/>
+  <text x="22" y="109" font-weight="bold">Plan view · 4:3</text>
+  <path d="M87 256H714l-9-5m9 5-9 5" stroke="#526d82" stroke-width="2" fill="none"/>
+  <path d="M87 256L633 112V256Z" fill="#086965" fill-opacity=".08"/>
+  <path d="M87 256L360 184V256Z" fill="#086965" fill-opacity=".16"/>
+  <path d="M87 256L633 112V256" fill="none" stroke="#086965" stroke-width="3"/>
+  <path d="M360 125V284" stroke="#b6550e" stroke-width="2"/>
+  <path d="M104 139V275" stroke="#526d82" stroke-dasharray="6 4" stroke-width="2"/>
+  <circle cx="87" cy="256" r="5" fill="#152e48"/><circle cx="360" cy="184" r="6" fill="#b6550e"/><circle cx="633" cy="112" r="6" fill="#086965"/>
+  <text x="21" y="240">Eye</text><text x="25" y="299">Near z = 16</text>
+  <text x="372" y="153" fill="#97480f">Image plane</text><text x="372" y="219" fill="#97480f">+48 px</text>
+  <text x="360" y="305" text-anchor="middle">f = 256</text><text x="640" y="187">x = 96</text>
+  <text x="633" y="99" text-anchor="middle">Vertex</text><text x="633" y="282" text-anchor="middle">z = 512</text>
+  <text x="722" y="261">z</text>
+</svg>
